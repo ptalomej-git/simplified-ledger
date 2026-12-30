@@ -14,6 +14,7 @@ export default function LedgerPage() {
   const [amount, setAmount] = useState("");
   const [message, setMessage] = useState<Message | null>(null);
   const [busy, setBusy] = useState(false);
+  const [loadMoreFailed, setLoadMoreFailed] = useState(false);
   // One request sequence at a time: an older answer can never overwrite a newer one.
   const running = useRef(false);
 
@@ -36,6 +37,7 @@ export default function LedgerPage() {
     setLedger(balances);
     setTransactions(page.items);
     setHasMore(page.hasMore);
+    setLoadMoreFailed(false);
   }, []);
 
   /** Runs an operation; if it fails, shows the reason next to the actual state of the ledger. */
@@ -96,26 +98,27 @@ export default function LedgerPage() {
   const loadMore = useCallback(
     () =>
       run(async () => {
+        setLoadMoreFailed(true); // Cleared below, once the page has arrived.
         const page = await getTransactions(last);
         setTransactions((current) => [...(current ?? []), ...page.items]);
         setHasMore(page.hasMore);
+        setLoadMoreFailed(false);
       }),
     [run, last],
   );
 
   useEffect(() => void refresh(), [refresh]);
 
-  // Loads the next page when the button scrolls into view. After an error it waits for a click.
+  // Loads the next page when the button scrolls into view. After a failed load it waits for a click.
   const moreButton = useRef<HTMLButtonElement>(null);
-  const failed = message?.kind === "error";
   useEffect(() => {
-    if (!moreButton.current || busy || failed) return;
+    if (!moreButton.current || busy || loadMoreFailed) return;
     const observer = new IntersectionObserver(([entry]) => {
       if (entry.isIntersecting) void loadMore();
     });
     observer.observe(moreButton.current);
     return () => observer.disconnect();
-  }, [loadMore, busy, failed, hasMore]);
+  }, [loadMore, busy, loadMoreFailed, hasMore]);
 
   const balances = [
     ["Booked balance", ledger?.bookedMinor],

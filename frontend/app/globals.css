@@ -41,8 +41,9 @@ button.quiet { background: var(--surface); color: var(--accent); }
 button:disabled { opacity: 0.55; cursor: default; }
 :focus-visible { outline: 3px solid #6fb7b1; outline-offset: 1px; }
 
-.message { min-height: 3.5rem; padding-top: 0.75rem; }
-.message p { margin: 0; padding: 0.5rem 0.75rem; border-left: 4px solid var(--accent); background: var(--surface); }
+/* Sticky, so that the result of an action far down the list is visible. */
+.message { position: sticky; top: 0; z-index: 1; min-height: 3.5rem; padding-top: 0.75rem; }
+.message p { margin: 0; padding: 0.5rem 0.75rem; border-left: 4px solid var(--accent); background: var(--surface); box-shadow: 0 1px 4px rgb(23 33 43 / 0.15); }
 .message .error { border-color: var(--error); color: var(--error); }
 .empty { color: var(--muted); }
 
@@ -59,3 +60,8 @@ tbody th { font-weight: 500; overflow-wrap: anywhere; }
 .status.committed { color: var(--accent); }
 .status.unwound { color: var(--muted); }
 .more { display: block; margin: 1rem auto 0; }
+
+@media (max-width: 30rem) {
+  th, td { padding: 0.5rem 0.375rem; }
+  .actions button { display: block; width: 100%; }
+}
