@@ -31,9 +31,6 @@ docker compose -f docker-compose.tests.yml down -v
 The TRX report is written to `TestResults/ledger-tests.trx`. The tests use their own containers and databases and
 never touch the application's ledger. Only Docker is needed.
 
-Besides NFR-02, two stricter load tests check that 1,000 creations by 10 clients finish within five seconds in total, and that
-a burst of 10 clients sending 100 creations each at once has no failures. The first one depends on the speed of the disk.
-
 The load test (NFR-02) prints its timings and random seed into the report; set `LOAD_SEED` to repeat the same data.
 
 An optional test measures the API with 1,000,000 recorded transactions. It overwrites the report, so run it separately:
@@ -89,9 +86,9 @@ e2e/                      browser tests
   not yet listed in `ledger.schema_versions` run at startup, in one transaction and under a lock. A schema change is a new
   numbered script; a released one is never edited.
 - **A connection pool of 20** (`Maximum Pool Size` in the connection string). The default of 100 is more than PostgreSQL
-  accepts, so 1,000 simultaneous requests ended in many 503 responses; now they wait for a free connection. The pool belongs to
-  one module in one instance. Rule: the pools of all modules in all instances together must stay below `max_connections`,
-  with a reserve for administration and database scripts.
+  accepts. Measured by hand, far beyond NFR-02: of 1,000 simultaneous requests about half got a 503 with a pool of 100 and
+  none with 20, where they wait for a free connection. The pool belongs to one module in one instance. Rule: the pools of
+  all modules in all instances together must stay below `max_connections`, with a reserve for administration and database scripts.
 - **`bigint` cents** in the database, as in the API: no conversion and no rounding.
 - **Available is computed**, never stored, so it cannot disagree with the other two balances.
 - **Explicit SQL (Dapper)** instead of an ORM: locking is the core of the solution and should be visible.

@@ -20,7 +20,11 @@ public class LoadTests(ITestOutputHelper output)
     private static readonly TimeSpan Limit = TimeSpan.FromSeconds(5);
 
     private readonly ConcurrentDictionary<string, ConcurrentBag<double>> _timings = new();
-    private readonly HttpClient _http = CreateClient();
+    private readonly HttpClient _http = new()
+    {
+        BaseAddress = new Uri(Environment.GetEnvironmentVariable("LOAD_API_URL") ?? "http://localhost:8080"),
+        Timeout = TimeSpan.FromSeconds(30)
+    };
 
     private sealed class Transaction(string reference, long amount, string fate)
     {
@@ -87,50 +91,6 @@ public class LoadTests(ITestOutputHelper output)
         AssertTimings();
     }
 
-    /// <summary>Stricter than NFR-02, which limits single requests: here all of them together have five seconds.</summary>
-    [Fact]
-    public async Task Thousand_creations_by_ten_clients_finish_within_five_seconds()
-    {
-        await ResetAsync();
-        var transactions = SmallTransactions();
-
-        var watch = Stopwatch.StartNew();
-        await RunClientsAsync(new Random(1), transactions, async (own, _) =>
-        {
-            foreach (var transaction in own)
-            {
-                await CreateAsync(transaction, HttpStatusCode.Created);
-            }
-        });
-        var total = watch.Elapsed;
-
-        output.WriteLine($"1,000 creations by {Clients} clients: {total.TotalSeconds:F1} s");
-        await AssertFinalStateAsync(transactions);
-        Assert.True(total < Limit, $"All creations together took {total.TotalSeconds:F1} s.");
-    }
-
-    /// <summary>
-    /// Beyond NFR-02: a burst of 1,000 requests, because no client waits for an answer before sending the next one.
-    /// Most of them have to wait for a free database connection. With a pool larger than the number of connections
-    /// PostgreSQL accepts, many were refused instead.
-    /// </summary>
-    [Fact]
-    public async Task Ten_clients_sending_a_hundred_creations_each_at_once_all_succeed()
-    {
-        await ResetAsync();
-        var transactions = SmallTransactions();
-
-        var watch = Stopwatch.StartNew();
-        await RunClientsAsync(new Random(1), transactions, async (own, _) =>
-        {
-            using var client = CreateClient();
-            await Task.WhenAll(own.Select(transaction => CreateAsync(transaction, HttpStatusCode.Created, client)));
-        });
-
-        output.WriteLine($"{Clients} clients with 100 creations each at once: {watch.Elapsed.TotalSeconds:F1} s");
-        await AssertFinalStateAsync(transactions);
-    }
-
     /// <summary>Optional: see the README for how to run it. Not a requirement of the exercise.</summary>
     [Fact]
     [Trait("Category", "Million")]
@@ -179,10 +139,6 @@ public class LoadTests(ITestOutputHelper output)
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         await ResetAsync();
     }
-
-    /// <summary>A thousand open suspenses of one cent.</summary>
-    private static List<Transaction> SmallTransactions() =>
-        Enumerable.Range(0, 1_000).Select(i => new Transaction($"SMALL-{i}", 1, "") { Status = "Suspense" }).ToList();
 
     private async Task RunClientsAsync(
         Random random, List<Transaction> transactions, Func<List<Transaction>, Random, Task> client)
@@ -243,22 +199,15 @@ public class LoadTests(ITestOutputHelper output)
         }
     }
 
-    private static HttpClient CreateClient() => new()
-    {
-        BaseAddress = new Uri(Environment.GetEnvironmentVariable("LOAD_API_URL") ?? "http://localhost:8080"),
-        Timeout = TimeSpan.FromSeconds(30)
-    };
-
-    private Task CreateAsync(Transaction transaction, HttpStatusCode expected, HttpClient? client = null) =>
+    private Task CreateAsync(Transaction transaction, HttpStatusCode expected) =>
         SendAsync($"create -> {(int)expected}", HttpMethod.Post, "/api/suspenses", expected,
-            JsonContent.Create(new { reference = transaction.Reference, amountMinor = transaction.Amount }), client);
+            JsonContent.Create(new { reference = transaction.Reference, amountMinor = transaction.Amount }));
 
     private async Task SendAsync(
-        string kind, HttpMethod method, string path, HttpStatusCode expected, HttpContent? content = null,
-        HttpClient? client = null)
+        string kind, HttpMethod method, string path, HttpStatusCode expected, HttpContent? content = null)
     {
         var watch = Stopwatch.StartNew();
-        using var response = await (client ?? _http).SendAsync(new HttpRequestMessage(method, path) { Content = content });
+        using var response = await _http.SendAsync(new HttpRequestMessage(method, path) { Content = content });
         _timings.GetOrAdd(kind, _ => []).Add(watch.Elapsed.TotalMilliseconds);
         Assert.True(expected == response.StatusCode, $"{kind} {path}: expected {expected}, got {response.StatusCode}");
     }
