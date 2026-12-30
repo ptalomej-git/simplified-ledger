@@ -105,6 +105,7 @@ public class LoadTests(ITestOutputHelper output)
                 INSERT INTO suspenses (reference, amount, status, closed_at)
                 SELECT 'OLD-' || i, 1 + i % 1000, 'Unwound', now() FROM generate_series(1, 1000000) i;
                 ANALYZE suspenses;
+                CHECKPOINT; -- Finish writing the seeded rows, so that only the requests are measured.
                 """, commandTimeout: 300);
         }
 

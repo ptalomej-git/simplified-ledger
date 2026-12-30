@@ -23,7 +23,7 @@ services:
       context: ./backend
       target: api
     environment:
-      ConnectionStrings__Ledger: Host=test-db;Database=ledger_load;Username=ledger;Password=ledger
+      ConnectionStrings__Ledger: Host=test-db;Database=ledger_load;Username=ledger;Password=ledger;GSS Encryption Mode=Disable
     cpus: 1
     mem_limit: 512m
     depends_on:
@@ -40,7 +40,7 @@ services:
       context: ./backend
       target: tests
     environment:
-      TEST_DB: Host=test-db;Username=ledger;Password=ledger
+      TEST_DB: Host=test-db;Username=ledger;Password=ledger;GSS Encryption Mode=Disable
       LOAD_API_URL: http://test-api:8080
       LOAD_SEED: ${LOAD_SEED:-}
     command: ["--filter", "Category!=Million"]

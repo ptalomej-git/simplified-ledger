@@ -24,7 +24,7 @@ services:
       target: api
     restart: unless-stopped
     environment:
-      ConnectionStrings__Ledger: Host=db;Database=ledger;Username=ledger;Password=ledger
+      ConnectionStrings__Ledger: Host=db;Database=ledger;Username=ledger;Password=ledger;GSS Encryption Mode=Disable
       Pagination__MaxPageSize: 1000
     ports:
       - "8080:8080"
