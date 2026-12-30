@@ -133,7 +133,7 @@ Tests are in `backend/tests/Ledger.Tests`, the ledger module in `backend/src/Mod
 | BR-07, BR-08 | `CreateSuspense`, `SuspenseClosing`, `UNIQUE (reference)` | `OperationTests` |
 | BR-09 | `LedgerTransaction.LockLedgerAsync`: `SELECT ... FOR UPDATE` on `ledger` | `ConcurrencyTests` |
 | BR-10 | Database transactions, `ledger-data` volume | `DurabilityTests`; by hand: `down` and `up` |
-| NFR-01 | PostgreSQL write-ahead log, reply after `COMMIT` | By hand: database process and containers killed during writes, every acknowledged operation present afterwards |
+| NFR-01 | PostgreSQL write-ahead log, reply after `COMMIT` | `RecoveryTests`: the database crashes during writes, no acknowledged operation is lost, retries complete the rest; by hand: API and database containers killed during writes |
 | NFR-02 | Connection pool, one lock for all writes | `LoadTests`: API and database limited to 1 CPU and 512 MB each |
 | NFR-03 | Command handlers, `Error`, exception handler in `Program.cs`, `UnexpectedErrorLogger` | `ValidationTests`, `DurabilityTests`; by hand: database stopped |
 | NFR-04 | `LoggingBehavior` | `LoggingTests`; by hand: `docker compose logs api` |

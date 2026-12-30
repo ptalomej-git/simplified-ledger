@@ -8,12 +8,15 @@ using Xunit.Abstractions;
 
 namespace Ledger.Tests;
 
-/// <summary>Runs alone, after the other tests, so that they do not distort the timings.</summary>
-[CollectionDefinition("Load", DisableParallelization = true)]
-public class LoadCollection;
+/// <summary>Tests that run one at a time, after all the others.</summary>
+[CollectionDefinition("Exclusive", DisableParallelization = true)]
+public class ExclusiveCollection;
 
-/// <summary>NFR-02, over real HTTP against the resource-limited test-api container.</summary>
-[Collection("Load")]
+/// <summary>
+/// NFR-02, over real HTTP against the resource-limited test-api container. Runs alone, so that other tests do not
+/// distort the timings.
+/// </summary>
+[Collection("Exclusive")]
 public class LoadTests(ITestOutputHelper output)
 {
     private const int Clients = 10;
@@ -246,12 +249,18 @@ public class LoadTests(ITestOutputHelper output)
     }
 
     private static string LoadDatabase =>
-        $"{Environment.GetEnvironmentVariable("TEST_DB") ?? "Host=localhost;Username=ledger;Password=ledger"};Database=ledger_load";
+        $"{Environment.GetEnvironmentVariable("TEST_DB") ?? "Host=localhost;Username=ledger;Password=ledger"};Database=ledger_load;Pooling=false";
 
-    private static async Task ResetAsync()
+    private async Task ResetAsync()
     {
         await using var connection = new NpgsqlConnection(LoadDatabase);
         await connection.ExecuteAsync(
             "TRUNCATE ledger.suspenses RESTART IDENTITY; UPDATE ledger.ledger SET booked = 100000, reserved = 0;");
+
+        // RecoveryTests may have crashed the database: let the API notice and replace its old connections.
+        for (var i = 0; i < 50 && !(await _http.GetAsync("/api/ledger")).IsSuccessStatusCode; i++)
+        {
+            await Task.Delay(100);
+        }
     }
 }
