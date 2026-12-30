@@ -32,7 +32,7 @@ The TRX report is written to `TestResults/ledger-tests.trx`. The tests use their
 never touch the application's ledger. Only Docker is needed.
 
 Besides NFR-02, two stricter load tests check that 1,000 creations by 10 clients finish within five seconds in total, and that
-1,000 simultaneous creations all succeed. The first one depends on the speed of the disk.
+a burst of 10 clients sending 100 creations each at once has no failures. The first one depends on the speed of the disk.
 
 The load test (NFR-02) prints its timings and random seed into the report; set `LOAD_SEED` to repeat the same data.
 
