@@ -72,10 +72,13 @@ for (const { action, status, bookedChange } of [
     const reference = newReference();
     await create(page, reference, "2");
 
+    const heightWithButtons = (await row(page, reference).boundingBox())?.height;
+
     await row(page, reference).getByRole("button", { name: action }).click();
 
     await expect(row(page, reference)).toContainText(status);
     await expect(row(page, reference).getByRole("button")).toHaveCount(0);
+    expect((await row(page, reference).boundingBox())?.height).toBe(heightWithButtons); // The list must not move.
     await expect.poll(() => readBalances(page)).toEqual(expected);
 
     await page.reload();
