@@ -178,3 +178,39 @@ test("FR-03: a long reference does not change the height of its row", async ({ p
 
   expect((await row(page, long).boundingBox())?.height).toBe((await row(page, short).boundingBox())?.height);
 });
+
+test("FR-05: an unreachable server is reported and the page recovers", async ({ page }) => {
+  const before = await readBalances(page);
+  const reference = newReference();
+  await page.route("**/api/**", (route) => route.abort());
+
+  await create(page, reference, "1");
+
+  await expect(page.getByRole("alert").filter({ hasText: "cannot be reached" })).toBeVisible();
+  await expect(row(page, reference)).toHaveCount(0);
+  await expect(page.getByLabel("Reference")).toHaveValue(reference); // Nothing has to be typed again.
+
+  await page.unroute("**/api/**");
+  await page.getByRole("button", { name: "Create suspense" }).click();
+  await expect(row(page, reference)).toContainText("Suspense");
+  expect(await readBalances(page)).toEqual({ ...before, reserved: before.reserved + 100, available: before.available - 100 });
+});
+
+test("FR-05: a creation whose answer was lost can be repeated safely", async ({ page }) => {
+  const before = await readBalances(page);
+  const reference = newReference();
+  // The server records the suspense, but the browser never receives the answer.
+  await page.route("**/api/suspenses", async (route) => {
+    await route.fetch();
+    await route.abort();
+  });
+  await create(page, reference, "1");
+  await expect(page.getByRole("alert").filter({ hasText: "cannot be reached" })).toBeVisible();
+  await expect(row(page, reference)).toContainText("Suspense"); // The reloaded list shows the truth.
+
+  await page.unroute("**/api/suspenses");
+  await page.getByRole("button", { name: "Create suspense" }).click();
+
+  await expect(page.getByText("Nothing was changed")).toBeVisible();
+  expect(await readBalances(page)).toEqual({ ...before, reserved: before.reserved + 100, available: before.available - 100 });
+});
