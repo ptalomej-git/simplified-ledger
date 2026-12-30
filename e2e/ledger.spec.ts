@@ -167,3 +167,14 @@ test("NFR-03: the form does not take a reference or an amount that is too long",
   await page.getByRole("button", { name: "Create suspense" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "exceeds the available balance" })).toBeVisible();
 });
+
+test("FR-03: a long reference does not change the height of its row", async ({ page }) => {
+  const short = newReference();
+  const long = newReference().padEnd(64, "W");
+  await create(page, short, "1");
+  await expect(row(page, short)).toBeVisible();
+  await create(page, long, "1");
+  await expect(row(page, long)).toBeVisible();
+
+  expect((await row(page, long).boundingBox())?.height).toBe((await row(page, short).boundingBox())?.height);
+});

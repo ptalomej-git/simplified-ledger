@@ -224,7 +224,9 @@ export default function LedgerPage() {
           <tbody>
             {transactions.map((item) => (
               <tr key={item.reference}>
-                <th scope="row">{item.reference}</th>
+                <th scope="row" title={item.reference}>
+                  <span className="reference">{item.reference}</span>
+                </th>
                 <td className="number">{formatCents(item.amountMinor)}</td>
                 <td>
                   <span className={`status ${item.status.toLowerCase()}`}>{statusLabels[item.status]}</span>
