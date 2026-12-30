@@ -89,7 +89,7 @@ frontend/                 Next.js page
 
 `GET /api/suspenses` without parameters returns everything, as the contract says. Clients may opt in to pages:
 
-- `limit`: 1 to `Pagination:MaxPageSize` (default 1000, environment variable `Pagination__MaxPageSize`);
+- `limit`: 1 to `Ledger:Pagination:MaxPageSize` (default 1000, environment variable `Ledger__Pagination__MaxPageSize`);
   0 or no value means no limit.
 - `after`: reference of the last transaction already received.
 - A `Link: <...>; rel="next"` header is present when there are more transactions. The newest come first.

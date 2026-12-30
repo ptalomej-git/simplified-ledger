@@ -15,7 +15,7 @@ public static class LedgerModule
     public static IServiceCollection AddLedgerModule(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddOptions<PaginationOptions>()
-            .Bind(configuration.GetSection("Pagination"))
+            .Bind(configuration.GetSection("Ledger:Pagination"))
             .ValidateDataAnnotations()
             .ValidateOnStart();
 

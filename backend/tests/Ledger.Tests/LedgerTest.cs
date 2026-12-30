@@ -90,7 +90,7 @@ public abstract class LedgerTest : IAsyncLifetime
         _app = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder
             .UseSetting("ConnectionStrings:Ledger", ConnectionString)
             .ConfigureLogging(logging => logging.AddProvider(_operationLog))
-            .UseSetting("Pagination:MaxPageSize", MaxPageSize.ToString()));
+            .UseSetting("Ledger:Pagination:MaxPageSize", MaxPageSize.ToString()));
         Client = _app.CreateClient();
     }
 
