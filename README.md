@@ -1,0 +1,95 @@
+# Simplified Ledger
+
+A single EUR ledger. Money can be reserved (suspense), released (unwind) or spent (commit).
+ASP.NET Core on .NET 10, PostgreSQL and Next.js; everything runs in Docker.
+
+## Run
+
+```
+docker compose up --build -d
+```
+
+- Web application: http://localhost:3000
+- API: http://localhost:8080
+
+`docker compose down` keeps the data. For a clean ledger with €1,000.00:
+
+```
+docker compose down -v
+docker compose up --build -d
+```
+
+Operation log: `docker compose logs api`
+
+## Test
+
+```
+docker compose -f docker-compose.tests.yml run --build --rm tests
+docker compose -f docker-compose.tests.yml down -v
+```
+
+The TRX report is written to `TestResults/ledger-tests.trx`. The tests use their own containers and databases and
+never touch the application's ledger. Only Docker is needed.
+
+The load test (NFR-02) prints its timings and random seed into the report; set `LOAD_SEED` to repeat the same data.
+
+An optional test measures the API with 1,000,000 recorded transactions. It overwrites the report, so run it separately:
+
+```
+docker compose -f docker-compose.tests.yml run --build --rm tests --filter Category=Million --logger "console;verbosity=detailed"
+```
+
+## Design decisions
+
+- **One lock for all writes.** Each operation is one database transaction that first locks the single `ledger` row.
+  Writes run one after another, so the checks after the lock cannot be invalidated by a competing request.
+  Success is reported only after `COMMIT`. Database constraints are a second barrier against negative balances.
+- **Idempotency by reference.** A replay is looked up under the same lock, before the funds check.
+- **`bigint` cents** in the database, as in the API: no conversion and no rounding.
+- **Available is computed**, never stored, so it cannot disagree with the other two balances.
+- **Explicit SQL (Dapper)** instead of an ORM: locking is the core of the solution and should be visible.
+- **The browser calls the API through the Next.js server**, so the API needs no CORS.
+- **No separate journal table.** A suspense has at most two events, and its row records both.
+
+### Pagination (an addition to the contract)
+
+`GET /api/suspenses` without parameters returns everything, as the contract says. Clients may opt in to pages:
+
+- `limit`: 1 to `Pagination:MaxPageSize` (default 1000, environment variable `Pagination__MaxPageSize`);
+  0 or no value means no limit.
+- `after`: reference of the last transaction already received.
+- A `Link: <...>; rel="next"` header is present when there are more transactions. The newest come first.
+
+### Interpretations of the specification
+
+- A reference has 1 to 64 characters: Latin letters, digits, `-`, `_`, `.`, `~`; it is case-sensitive.
+  `.` and `..` alone are refused, because URL normalization would make them unreachable.
+- An `amountMinor` above the available balance is 409; one that does not fit a 64-bit integer is 400.
+- In the web form both `0.50` and `0,50` are accepted. `1,000` is refused as ambiguous.
+
+## Known limitations
+
+- Writes do not run in parallel. This is intended for one ledger; throughput is bounded by the disk's commit speed.
+- The full list is streamed, so it does not exhaust the API's memory, but it is heavy for clients on very large data.
+- There is no authentication, as specified, and the database password is a local default. Do not expose this setup.
+- The web interface was checked by hand; there is no automated browser test.
+
+## Requirements
+
+Tests are in `backend/Ledger.Tests`, the API in `backend/Ledger.Api`, the page in `frontend/app`.
+
+| Requirement | Implementation | Verification |
+|---|---|---|
+| BR-01, BR-02, BR-03 | `LedgerStore.CreateAsync`, `CloseAsync` | `OperationTests` |
+| BR-04 | `suspenses` table, `LedgerStore.ListAsync` | `OperationTests`, `PaginationTests` |
+| BR-05 | `Reference`, `Endpoints.CreateAsync`, `schema.sql` | `ValidationTests` |
+| BR-06 | Funds check under the lock, `CHECK` constraints | `OperationTests`, `ConcurrencyTests` |
+| BR-07, BR-08 | `LedgerStore`, `UNIQUE (reference)` | `OperationTests` |
+| BR-09 | `SELECT ... FOR UPDATE` on `ledger` | `ConcurrencyTests` |
+| BR-10 | Database transactions, `ledger-data` volume | `DurabilityTests`; by hand: `down` and `up` |
+| NFR-01 | PostgreSQL write-ahead log, reply after `COMMIT` | By hand: database process and containers killed during writes, every acknowledged operation present afterwards |
+| NFR-02 | | `LoadTests`: API and database limited to 1 CPU and 512 MB each |
+| NFR-03 | `Endpoints`, exception handler in `Program.cs` | `ValidationTests`, `DurabilityTests`; by hand: database stopped |
+| NFR-04 | `Accept` and `Reject` in `Endpoints` | By hand: `docker compose logs api` |
+| FR-01 to FR-05 | `frontend/app/page.tsx` | By hand in a browser |
+| Contract (section 7) | `Endpoints`, `Contracts.cs` | `OperationTests`, `ValidationTests` |
