@@ -1,8 +1,8 @@
 using System.Text.RegularExpressions;
 
-namespace Ledger.Api;
+namespace Ledger;
 
-public static partial class Reference
+internal static partial class Reference
 {
     public const string Rule =
         "The reference must be 1 to 64 characters: Latin letters, digits, '-', '_', '.' or '~'.";

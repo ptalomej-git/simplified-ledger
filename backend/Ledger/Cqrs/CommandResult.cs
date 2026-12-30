@@ -1,15 +1,15 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 
-namespace Ledger.Api.Cqrs;
+namespace Ledger.Cqrs;
 
-public enum ErrorKind
+internal enum ErrorKind
 {
     Invalid,
     NotFound,
     Conflict
 }
 
-public sealed record Error(ErrorKind Kind, string Code, string Detail)
+internal sealed record Error(ErrorKind Kind, string Code, string Detail)
 {
     public ProblemHttpResult ToHttp() => TypedResults.Problem(
         Detail,
@@ -24,7 +24,7 @@ public sealed record Error(ErrorKind Kind, string Code, string Detail)
 }
 
 /// <summary>Either the transaction after a successful command, or the reason for a rejection.</summary>
-public sealed record CommandResult
+internal sealed record CommandResult
 {
     private CommandResult()
     {

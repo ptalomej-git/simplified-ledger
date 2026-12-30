@@ -8,10 +8,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Dapper" Version="2.1.100" />
-    <PackageReference Include="Npgsql" Version="10.0.4" />
-    <EmbeddedResource Include="Infrastructure/schema.sql" LogicalName="schema.sql" />
-    <InternalsVisibleTo Include="Ledger.Tests" />
+    <ProjectReference Include="../Ledger/Ledger.csproj" />
   </ItemGroup>
 
 </Project>

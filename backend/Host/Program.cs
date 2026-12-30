@@ -1,8 +1,4 @@
-using Ledger.Api;
-using Ledger.Api.Cqrs;
-using Ledger.Api.Features;
-using Ledger.Api.Infrastructure;
-using Microsoft.AspNetCore.Diagnostics;
+using Ledger;
 using Npgsql;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -14,19 +10,8 @@ builder.Logging.AddSimpleConsole(options =>
     options.TimestampFormat = "yyyy-MM-ddTHH:mm:ss.fffZ ";
 });
 builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 16 * 1024);
-builder.Services.AddOptions<PaginationOptions>()
-    .BindConfiguration("Pagination")
-    .ValidateDataAnnotations()
-    .ValidateOnStart();
 builder.Services.AddProblemDetails();
-builder.Services.AddSingleton(services =>
-    NpgsqlDataSource.Create(services.GetRequiredService<IConfiguration>().GetConnectionString("Ledger")!));
-builder.Services
-    .AddCommand<CreateSuspense, CreateSuspenseHandler>()
-    .AddCommand<CommitSuspense, CommitSuspenseHandler>()
-    .AddCommand<UnwindSuspense, UnwindSuspenseHandler>()
-    .AddQuery<GetLedger, LedgerResponse, GetLedgerHandler>()
-    .AddQuery<ListSuspenses, SuspensePage?, ListSuspensesHandler>();
+builder.Services.AddLedgerModule(builder.Configuration);
 
 var app = builder.Build();
 
@@ -42,14 +27,8 @@ app.UseExceptionHandler(new ExceptionHandlerOptions
     }
 });
 app.UseStatusCodePages();
+app.MapLedgerModule();
 
-app.MapCreateSuspense();
-app.MapCommitSuspense();
-app.MapUnwindSuspense();
-app.MapGetLedger();
-app.MapListSuspenses();
-
-await DatabaseInitializer.RunAsync(app.Services.GetRequiredService<NpgsqlDataSource>());
 await app.RunAsync();
 
 public partial class Program;

@@ -3,7 +3,6 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
 using Dapper;
-using Ledger.Api;
 using Npgsql;
 using Xunit.Abstractions;
 
@@ -102,9 +101,9 @@ public class LoadTests(ITestOutputHelper output)
         await using (var connection = new NpgsqlConnection(LoadDatabase))
         {
             await connection.ExecuteAsync("""
-                INSERT INTO suspenses (reference, amount, status, closed_at)
+                INSERT INTO ledger.suspenses (reference, amount, status, closed_at)
                 SELECT 'OLD-' || i, 1 + i % 1000, 'Unwound', now() FROM generate_series(1, 1000000) i;
-                ANALYZE suspenses;
+                ANALYZE ledger.suspenses;
                 CHECKPOINT; -- Finish writing the seeded rows, so that only the requests are measured.
                 """, commandTimeout: 300);
         }
@@ -253,6 +252,6 @@ public class LoadTests(ITestOutputHelper output)
     {
         await using var connection = new NpgsqlConnection(LoadDatabase);
         await connection.ExecuteAsync(
-            "TRUNCATE suspenses RESTART IDENTITY; UPDATE ledger SET booked = 100000, reserved = 0;");
+            "TRUNCATE ledger.suspenses RESTART IDENTITY; UPDATE ledger.ledger SET booked = 100000, reserved = 0;");
     }
 }

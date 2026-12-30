@@ -1,27 +1,27 @@
 using Dapper;
-using Ledger.Api.Cqrs;
-using Npgsql;
+using Ledger.Cqrs;
+using Ledger.Infrastructure;
 
-namespace Ledger.Api.Features;
+namespace Ledger.Features;
 
-public sealed record GetLedger;
+internal sealed record GetLedger;
 
-public sealed class GetLedgerHandler(NpgsqlDataSource dataSource) : IQueryHandler<GetLedger, LedgerResponse>
+internal sealed class GetLedgerHandler(LedgerDatabase database) : IQueryHandler<GetLedger, LedgerResponse>
 {
     public async Task<LedgerResponse> HandleAsync(GetLedger query, CancellationToken cancellationToken)
     {
-        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        await using var connection = await database.OpenConnectionAsync(cancellationToken);
         return await connection.QuerySingleAsync<LedgerResponse>(new CommandDefinition(
             """
             SELECT 'EUR' AS Currency, booked AS BookedMinor, reserved AS ReservedMinor,
                    booked - reserved AS AvailableMinor
-            FROM ledger WHERE id = 1
+            FROM ledger.ledger WHERE id = 1
             """,
             cancellationToken: cancellationToken));
     }
 }
 
-public static class GetLedgerEndpoint
+internal static class GetLedgerEndpoint
 {
     public static void MapGetLedger(this IEndpointRouteBuilder app) =>
         app.MapGet("/api/ledger", (IQueryHandler<GetLedger, LedgerResponse> handler, CancellationToken cancellationToken) =>

@@ -41,6 +41,10 @@ docker compose -f docker-compose.tests.yml run --build --rm tests --filter Categ
 
 ## Design decisions
 
+- **A module, ready for a modular monolith.** `Ledger` is the module and `Host` the application that runs it. The module
+  exposes one public type with two methods, `AddLedgerModule` and `MapLedgerModule`; a test guards that boundary. It owns
+  its connection pool and the database schema `ledger`. Other modules would need a public contracts project, and
+  integration events with an outbox; neither is here, because nothing would use them yet.
 - **CQRS, one file per use case.** `Features/` holds three commands (`CreateSuspense`, `CommitSuspense`,
   `UnwindSuspense`) and two queries (`GetLedger`, `ListSuspenses`), each with its handler and endpoint. Commands run in a
   `LedgerTransaction`; queries only read and take no lock. Both sides share one database: separate stores would add
@@ -84,7 +88,7 @@ docker compose -f docker-compose.tests.yml run --build --rm tests --filter Categ
 
 ## Requirements
 
-Tests are in `backend/Ledger.Tests`, the API in `backend/Ledger.Api`, the page in `frontend/app`.
+Tests are in `backend/Ledger.Tests`, the ledger module in `backend/Ledger`, its host in `backend/Host`, the page in `frontend/app`.
 
 | Requirement | Implementation | Verification |
 |---|---|---|

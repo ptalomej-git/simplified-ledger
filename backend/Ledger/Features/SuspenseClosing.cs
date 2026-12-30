@@ -1,24 +1,23 @@
-using Ledger.Api.Cqrs;
-using Ledger.Api.Infrastructure;
-using Npgsql;
+using Ledger.Cqrs;
+using Ledger.Infrastructure;
 
-namespace Ledger.Api.Features;
+namespace Ledger.Features;
 
 /// <summary>
 /// What commit and unwind have in common: the lookup, the rules for final states and the status change.
 /// They differ only in what happens to the balances.
 /// </summary>
-public static class SuspenseClosing
+internal static class SuspenseClosing
 {
     public static async Task<CommandResult> CloseAsync(
-        NpgsqlDataSource dataSource, string? reference, string finalStatus, string updateBalances)
+        LedgerDatabase database, string? reference, string finalStatus, string updateBalances)
     {
         if (!Reference.IsValid(reference))
         {
             return new Error(ErrorKind.Invalid, "invalid_reference", Reference.Rule);
         }
 
-        await using var ledger = await LedgerTransaction.BeginAsync(dataSource);
+        await using var ledger = await LedgerTransaction.BeginAsync(database);
         var suspense = await ledger.FindSuspenseAsync(reference!);
         if (suspense is null)
         {
@@ -36,7 +35,7 @@ public static class SuspenseClosing
         await ledger.ExecuteAsync(updateBalances, new { amount = suspense.AmountMinor });
         var closed = await ledger.QuerySingleAsync<SuspenseResponse>(
             $"""
-             UPDATE suspenses SET status = @finalStatus, closed_at = now()
+             UPDATE ledger.suspenses SET status = @finalStatus, closed_at = now()
              WHERE reference = @reference
              RETURNING {SuspenseSql.Columns}
              """,

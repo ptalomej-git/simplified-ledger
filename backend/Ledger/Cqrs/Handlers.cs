@@ -1,26 +1,26 @@
-namespace Ledger.Api.Cqrs;
+namespace Ledger.Cqrs;
 
 /// <summary>Changes the ledger. Its values are unchecked client input; the handler validates them.</summary>
-public interface ICommand
+internal interface ICommand
 {
     string? Reference { get; }
 
     long? AmountMinor => null;
 }
 
-public interface ICommandHandler<in TCommand> where TCommand : ICommand
+internal interface ICommandHandler<in TCommand> where TCommand : ICommand
 {
     // No cancellation token on purpose: an operation that has started runs to its end.
     Task<CommandResult> HandleAsync(TCommand command);
 }
 
 /// <summary>Reads the ledger and never changes it.</summary>
-public interface IQueryHandler<in TQuery, TResult>
+internal interface IQueryHandler<in TQuery, TResult>
 {
     Task<TResult> HandleAsync(TQuery query, CancellationToken cancellationToken);
 }
 
-public static class HandlerRegistration
+internal static class HandlerRegistration
 {
     /// <summary>Registers a command handler together with the operation log around it.</summary>
     public static IServiceCollection AddCommand<TCommand, THandler>(this IServiceCollection services)

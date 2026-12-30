@@ -1,14 +1,14 @@
 using Dapper;
 using Npgsql;
 
-namespace Ledger.Api.Infrastructure;
+namespace Ledger.Infrastructure;
 
 /// <summary>
 /// The database transaction of one command. It starts by locking the single ledger row, so commands run strictly
 /// one after another and nothing a handler checks can be changed by a concurrent request.
 /// Without <see cref="CommitAsync"/> everything is rolled back.
 /// </summary>
-public sealed class LedgerTransaction : IAsyncDisposable
+internal sealed class LedgerTransaction : IAsyncDisposable
 {
     private readonly NpgsqlConnection _connection;
     private readonly NpgsqlTransaction _transaction;
@@ -21,14 +21,14 @@ public sealed class LedgerTransaction : IAsyncDisposable
 
     public long Available { get; private set; }
 
-    public static async Task<LedgerTransaction> BeginAsync(NpgsqlDataSource dataSource)
+    public static async Task<LedgerTransaction> BeginAsync(LedgerDatabase database)
     {
-        var connection = await dataSource.OpenConnectionAsync();
+        var connection = await database.OpenConnectionAsync();
         try
         {
             var ledger = new LedgerTransaction(connection, await connection.BeginTransactionAsync());
             ledger.Available = await ledger.QuerySingleAsync<long>(
-                "SELECT booked - reserved FROM ledger WHERE id = 1 FOR UPDATE");
+                "SELECT booked - reserved FROM ledger.ledger WHERE id = 1 FOR UPDATE");
             return ledger;
         }
         catch
@@ -40,7 +40,7 @@ public sealed class LedgerTransaction : IAsyncDisposable
 
     public Task<SuspenseResponse?> FindSuspenseAsync(string reference) =>
         _connection.QuerySingleOrDefaultAsync<SuspenseResponse>(
-            $"SELECT {SuspenseSql.Columns} FROM suspenses WHERE reference = @reference", new { reference }, _transaction);
+            $"SELECT {SuspenseSql.Columns} FROM ledger.suspenses WHERE reference = @reference", new { reference }, _transaction);
 
     public Task ExecuteAsync(string sql, object parameters) =>
         _connection.ExecuteAsync(sql, parameters, _transaction);
@@ -57,7 +57,7 @@ public sealed class LedgerTransaction : IAsyncDisposable
     }
 }
 
-public static class SuspenseSql
+internal static class SuspenseSql
 {
     /// <summary>Column list that Dapper maps to <see cref="SuspenseResponse"/>.</summary>
     public const string Columns =

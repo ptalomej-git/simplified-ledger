@@ -1,15 +1,14 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Ledger.Api.Cqrs;
-using Ledger.Api.Infrastructure;
-using Npgsql;
+using Ledger.Cqrs;
+using Ledger.Infrastructure;
 
-namespace Ledger.Api.Features;
+namespace Ledger.Features;
 
 /// <summary>Reserves money. The values are nullable to tell a missing field from a zero or empty one.</summary>
-public sealed record CreateSuspense(string? Reference, long? AmountMinor) : ICommand;
+internal sealed record CreateSuspense(string? Reference, long? AmountMinor) : ICommand;
 
-public sealed class CreateSuspenseHandler(NpgsqlDataSource dataSource) : ICommandHandler<CreateSuspense>
+internal sealed class CreateSuspenseHandler(LedgerDatabase database) : ICommandHandler<CreateSuspense>
 {
     public async Task<CommandResult> HandleAsync(CreateSuspense command)
     {
@@ -25,7 +24,7 @@ public sealed class CreateSuspenseHandler(NpgsqlDataSource dataSource) : IComman
 
         var reference = command.Reference!;
         var amount = command.AmountMinor.Value;
-        await using var ledger = await LedgerTransaction.BeginAsync(dataSource);
+        await using var ledger = await LedgerTransaction.BeginAsync(database);
 
         // Before the funds check: a replay must succeed even when the money is no longer available.
         var existing = await ledger.FindSuspenseAsync(reference);
@@ -41,16 +40,16 @@ public sealed class CreateSuspenseHandler(NpgsqlDataSource dataSource) : IComman
             return new Error(ErrorKind.Conflict, "insufficient_funds", "The amount exceeds the available balance.");
         }
 
-        await ledger.ExecuteAsync("UPDATE ledger SET reserved = reserved + @amount WHERE id = 1", new { amount });
+        await ledger.ExecuteAsync("UPDATE ledger.ledger SET reserved = reserved + @amount WHERE id = 1", new { amount });
         var created = await ledger.QuerySingleAsync<SuspenseResponse>(
-            $"INSERT INTO suspenses (reference, amount) VALUES (@reference, @amount) RETURNING {SuspenseSql.Columns}",
+            $"INSERT INTO ledger.suspenses (reference, amount) VALUES (@reference, @amount) RETURNING {SuspenseSql.Columns}",
             new { reference, amount });
         await ledger.CommitAsync();
         return CommandResult.Done(created);
     }
 }
 
-public static class CreateSuspenseEndpoint
+internal static class CreateSuspenseEndpoint
 {
     // Web defaults also accept numbers sent as text ("20000"); the contract allows JSON integers only.
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)

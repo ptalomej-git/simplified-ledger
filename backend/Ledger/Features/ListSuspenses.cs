@@ -1,21 +1,20 @@
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using Dapper;
-using Ledger.Api.Cqrs;
-using Ledger.Api.Infrastructure;
+using Ledger.Cqrs;
+using Ledger.Infrastructure;
 using Microsoft.Extensions.Options;
-using Npgsql;
 
-namespace Ledger.Api.Features;
+namespace Ledger.Features;
 
 /// <summary>Newest first. No limit returns everything; After is the last transaction already received.</summary>
-public sealed record ListSuspenses(int? Limit, string? After);
+internal sealed record ListSuspenses(int? Limit, string? After);
 
 /// <param name="NextAfter">Set when there are more transactions after this page.</param>
-public sealed record SuspensePage(IAsyncEnumerable<SuspenseResponse> Items, string? NextAfter = null);
+internal sealed record SuspensePage(IAsyncEnumerable<SuspenseResponse> Items, string? NextAfter = null);
 
 /// <summary>Returns null when After is unknown.</summary>
-public sealed class ListSuspensesHandler(NpgsqlDataSource dataSource) : IQueryHandler<ListSuspenses, SuspensePage?>
+internal sealed class ListSuspensesHandler(LedgerDatabase database) : IQueryHandler<ListSuspenses, SuspensePage?>
 {
     public async Task<SuspensePage?> HandleAsync(ListSuspenses query, CancellationToken cancellationToken)
     {
@@ -45,18 +44,18 @@ public sealed class ListSuspensesHandler(NpgsqlDataSource dataSource) : IQueryHa
 
     private async Task<long?> FindPositionAsync(string reference, CancellationToken cancellationToken)
     {
-        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        await using var connection = await database.OpenConnectionAsync(cancellationToken);
         return await connection.QuerySingleOrDefaultAsync<long?>(new CommandDefinition(
-            "SELECT id FROM suspenses WHERE reference = @reference", new { reference },
+            "SELECT id FROM ledger.suspenses WHERE reference = @reference", new { reference },
             cancellationToken: cancellationToken));
     }
 
     private async IAsyncEnumerable<SuspenseResponse> ReadAsync(
         long before, long? limit, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+        await using var connection = await database.OpenConnectionAsync(cancellationToken);
         var rows = connection.QueryUnbufferedAsync<SuspenseResponse>(
-            $"SELECT {SuspenseSql.Columns} FROM suspenses WHERE id < @before ORDER BY id DESC LIMIT @limit",
+            $"SELECT {SuspenseSql.Columns} FROM ledger.suspenses WHERE id < @before ORDER BY id DESC LIMIT @limit",
             new { before, limit });
         await foreach (var row in rows.WithCancellation(cancellationToken))
         {
@@ -65,7 +64,7 @@ public sealed class ListSuspensesHandler(NpgsqlDataSource dataSource) : IQueryHa
     }
 }
 
-public static class ListSuspensesEndpoint
+internal static class ListSuspensesEndpoint
 {
     public static void MapListSuspenses(this IEndpointRouteBuilder app) =>
         app.MapGet("/api/suspenses", async (

@@ -1,7 +1,7 @@
-namespace Ledger.Api.Cqrs;
+namespace Ledger.Cqrs;
 
 /// <summary>Writes one line for every command, successful or rejected, so that no handler can forget to.</summary>
-public sealed class LoggingCommandHandler<TCommand>(ICommandHandler<TCommand> inner, ILogger<TCommand> logger)
+internal sealed class LoggingCommandHandler<TCommand>(ICommandHandler<TCommand> inner, ILogger<TCommand> logger)
     : ICommandHandler<TCommand> where TCommand : ICommand
 {
     public async Task<CommandResult> HandleAsync(TCommand command)

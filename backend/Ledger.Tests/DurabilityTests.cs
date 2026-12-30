@@ -29,7 +29,7 @@ public class DurabilityTests : LedgerTest
         // The balance is updated first, so this trigger fails each operation halfway.
         await ExecuteSqlAsync("""
             CREATE FUNCTION fail() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'secret detail'; END $$;
-            CREATE TRIGGER fail BEFORE INSERT OR UPDATE ON suspenses FOR EACH ROW EXECUTE FUNCTION fail();
+            CREATE TRIGGER fail BEFORE INSERT OR UPDATE ON ledger.suspenses FOR EACH ROW EXECUTE FUNCTION fail();
             """);
 
         foreach (var response in new[] { await CreateAsync("NEW", 500), await CommitAsync("TX"), await UnwindAsync("TX") })
@@ -41,7 +41,7 @@ public class DurabilityTests : LedgerTest
         Assert.Equal("TX", Assert.Single(await ListAsync()).Reference);
         await AssertLedgerAsync(booked: 100_000, reserved: 1_000);
 
-        await ExecuteSqlAsync("DROP TRIGGER fail ON suspenses");
+        await ExecuteSqlAsync("DROP TRIGGER fail ON ledger.suspenses");
         Assert.Equal(HttpStatusCode.OK, (await CommitAsync("TX")).StatusCode);
         await AssertLedgerAsync(booked: 99_000, reserved: 0);
     }
