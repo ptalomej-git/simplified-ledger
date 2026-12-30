@@ -1,0 +1,51 @@
+name: simplified-ledger
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ledger
+      POSTGRES_USER: ledger
+      # Local-only credential: the database port is not published.
+      POSTGRES_PASSWORD: ledger
+    volumes:
+      - ledger-data:/var/lib/postgresql/data
+    healthcheck:
+      # TCP, because the image's first-run setup server listens only on a socket.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "ledger", "-d", "ledger"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  api:
+    build:
+      context: ./backend
+      target: api
+    restart: unless-stopped
+    environment:
+      ConnectionStrings__Ledger: Host=db;Database=ledger;Username=ledger;Password=ledger
+      Pagination__MaxPageSize: 1000
+    ports:
+      - "8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      # The API starts listening only after the schema is in place.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  web:
+    build: ./frontend
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  ledger-data:
