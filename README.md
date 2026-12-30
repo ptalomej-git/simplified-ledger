@@ -31,6 +31,9 @@ docker compose -f docker-compose.tests.yml down -v
 The TRX report is written to `TestResults/ledger-tests.trx`. The tests use their own containers and databases and
 never touch the application's ledger. Only Docker is needed.
 
+Besides NFR-02, two stricter load tests check that 1,000 creations by 10 clients finish within five seconds in total, and that
+1,000 simultaneous creations all succeed. The first one depends on the speed of the disk.
+
 The load test (NFR-02) prints its timings and random seed into the report; set `LOAD_SEED` to repeat the same data.
 
 An optional test measures the API with 1,000,000 recorded transactions. It overwrites the report, so run it separately:
@@ -85,6 +88,10 @@ e2e/                      browser tests
 - **Versioned database scripts (DbUp).** The first version of the database is `Migrations/0001_initial_schema.sql`. Scripts
   not yet listed in `ledger.schema_versions` run at startup, in one transaction and under a lock. A schema change is a new
   numbered script; a released one is never edited.
+- **A connection pool of 20** (`Maximum Pool Size` in the connection string). The default of 100 is more than PostgreSQL
+  accepts, so 1,000 simultaneous requests ended in many 503 responses; now they wait for a free connection. The pool belongs to
+  one module in one instance. Rule: the pools of all modules in all instances together must stay below `max_connections`,
+  with a reserve for administration and database scripts.
 - **`bigint` cents** in the database, as in the API: no conversion and no rounding.
 - **Available is computed**, never stored, so it cannot disagree with the other two balances.
 - **Explicit SQL (Dapper)** instead of an ORM: locking is the core of the solution and should be visible.
@@ -130,7 +137,7 @@ Tests are in `backend/tests/Ledger.Tests`, the ledger module in `backend/src/Mod
 | BR-09 | `LedgerTransaction.LockLedgerAsync`: `SELECT ... FOR UPDATE` on `ledger` | `ConcurrencyTests` |
 | BR-10 | Database transactions, `ledger-data` volume | `DurabilityTests`; by hand: `down` and `up` |
 | NFR-01 | PostgreSQL write-ahead log, reply after `COMMIT` | By hand: database process and containers killed during writes, every acknowledged operation present afterwards |
-| NFR-02 | | `LoadTests`: API and database limited to 1 CPU and 512 MB each |
+| NFR-02 | Connection pool, one lock for all writes | `LoadTests`: API and database limited to 1 CPU and 512 MB each |
 | NFR-03 | Command handlers, `Error`, exception handler in `Program.cs`, `UnexpectedErrorLogger` | `ValidationTests`, `DurabilityTests`; by hand: database stopped |
 | NFR-04 | `LoggingBehavior` | `LoggingTests`; by hand: `docker compose logs api` |
 | FR-01 to FR-05 | `frontend/app/page.tsx` | `e2e/ledger.spec.ts`; narrow screens by hand |

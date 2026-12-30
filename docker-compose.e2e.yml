@@ -19,7 +19,7 @@ services:
       context: ./backend
       target: api
     environment:
-      ConnectionStrings__Ledger: Host=db;Database=ledger;Username=ledger;Password=ledger;GSS Encryption Mode=Disable
+      ConnectionStrings__Ledger: Host=db;Database=ledger;Username=ledger;Password=ledger;GSS Encryption Mode=Disable;Maximum Pool Size=20
     depends_on:
       db:
         condition: service_healthy

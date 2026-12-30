@@ -23,7 +23,7 @@ services:
       context: ./backend
       target: api
     environment:
-      ConnectionStrings__Ledger: Host=test-db;Database=ledger_load;Username=ledger;Password=ledger;GSS Encryption Mode=Disable
+      ConnectionStrings__Ledger: Host=test-db;Database=ledger_load;Username=ledger;Password=ledger;GSS Encryption Mode=Disable;Maximum Pool Size=20
     cpus: 1
     mem_limit: 512m
     depends_on:

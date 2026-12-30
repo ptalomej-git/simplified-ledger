@@ -91,6 +91,45 @@ public class LoadTests(ITestOutputHelper output)
         AssertTimings();
     }
 
+    /// <summary>Stricter than NFR-02, which limits single requests: here all of them together have five seconds.</summary>
+    [Fact]
+    public async Task Thousand_creations_by_ten_clients_finish_within_five_seconds()
+    {
+        await ResetAsync();
+        var transactions = SmallTransactions();
+
+        var watch = Stopwatch.StartNew();
+        await RunClientsAsync(new Random(1), transactions, async (own, _) =>
+        {
+            foreach (var transaction in own)
+            {
+                await CreateAsync(transaction, HttpStatusCode.Created);
+            }
+        });
+        var total = watch.Elapsed;
+
+        output.WriteLine($"1,000 creations by {Clients} clients: {total.TotalSeconds:F1} s");
+        await AssertFinalStateAsync(transactions);
+        Assert.True(total < Limit, $"All creations together took {total.TotalSeconds:F1} s.");
+    }
+
+    /// <summary>
+    /// Beyond NFR-02: requests have to wait for a free database connection. With a pool larger than the number of
+    /// connections PostgreSQL accepts, many of them were refused instead.
+    /// </summary>
+    [Fact]
+    public async Task Thousand_simultaneous_creations_all_succeed()
+    {
+        await ResetAsync();
+        var transactions = SmallTransactions();
+
+        var watch = Stopwatch.StartNew();
+        await Task.WhenAll(transactions.Select(transaction => CreateAsync(transaction, HttpStatusCode.Created)));
+
+        output.WriteLine($"1,000 simultaneous creations: {watch.Elapsed.TotalSeconds:F1} s");
+        await AssertFinalStateAsync(transactions);
+    }
+
     /// <summary>Optional: see the README for how to run it. Not a requirement of the exercise.</summary>
     [Fact]
     [Trait("Category", "Million")]
@@ -139,6 +178,10 @@ public class LoadTests(ITestOutputHelper output)
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         await ResetAsync();
     }
+
+    /// <summary>A thousand open suspenses of one cent.</summary>
+    private static List<Transaction> SmallTransactions() =>
+        Enumerable.Range(0, 1_000).Select(i => new Transaction($"SMALL-{i}", 1, "") { Status = "Suspense" }).ToList();
 
     private async Task RunClientsAsync(
         Random random, List<Transaction> transactions, Func<List<Transaction>, Random, Task> client)
