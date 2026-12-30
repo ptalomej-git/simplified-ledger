@@ -49,6 +49,9 @@ docker compose -f docker-compose.tests.yml run --build --rm tests --filter Categ
 - **Available is computed**, never stored, so it cannot disagree with the other two balances.
 - **Explicit SQL (Dapper)** instead of an ORM: locking is the core of the solution and should be visible.
 - **The browser calls the API through the Next.js server**, so the API needs no CORS.
+- **HOT updates on `ledger`.** Every write updates its only row, so the table has `fillfactor = 50` and no index on the
+  balances. Measured with 6,000 updates from 10 clients, 99.3% are HOT with `fillfactor` 100, 50 and 10 alike:
+  with one row, the setting documents the intent rather than adding speed.
 - **No separate journal table.** A suspense has at most two events, and its row records both.
 
 ### Pagination (an addition to the contract)

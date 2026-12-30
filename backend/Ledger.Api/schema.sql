@@ -2,12 +2,14 @@
 -- The lock keeps two instances from creating the schema at the same time.
 SELECT pg_advisory_xact_lock(4242);
 
+-- One row that every write updates. The free space is meant for new row versions, so that updates stay HOT.
+-- booked and reserved must stay out of indexes for the same reason.
 CREATE TABLE IF NOT EXISTS ledger (
     id       smallint PRIMARY KEY CHECK (id = 1),
     booked   bigint   NOT NULL CHECK (booked >= 0),
     reserved bigint   NOT NULL CHECK (reserved >= 0),
     CHECK (reserved <= booked)
-);
+) WITH (fillfactor = 50);
 
 CREATE TABLE IF NOT EXISTS suspenses (
     id         bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
