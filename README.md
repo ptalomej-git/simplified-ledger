@@ -49,7 +49,10 @@ docker compose -f docker-compose.tests.yml run --build --rm tests --filter Categ
   `UnwindSuspense`) and two queries (`GetLedger`, `ListSuspenses`), each with its handler and endpoint. Commands run in a
   `LedgerTransaction`; queries only read and take no lock. Both sides share one database: separate stores would add
   eventual consistency that a ledger page does not need.
-- **No MediatR.** Two small interfaces and a logging decorator cover five use cases without a dependency.
+- **Own CQRS interfaces, for this size only.** Two small interfaces and a logging decorator cover five use cases without a
+  dependency. In a real project I would use a library the team already knows, such as MediatR or Mediator: it registers
+  handlers automatically and has a ready pipeline for logging and validation. MediatR 13 and later needs a license
+  (free for small companies). The handlers would stay almost the same, and the decorator would become a pipeline behavior.
 - **One lock for all writes.** Each operation is one database transaction that first locks the single `ledger` row.
   Writes run one after another, so the checks after the lock cannot be invalidated by a competing request.
   Success is reported only after `COMMIT`. Database constraints are a second barrier against negative balances.
