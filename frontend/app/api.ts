@@ -1,5 +1,6 @@
 export type Ledger = { bookedMinor: number; reservedMinor: number; availableMinor: number };
-export type Transaction = { reference: string; amountMinor: number; status: "Suspense" | "Committed" | "Unwound" };
+export type Status = "Suspense" | "Committed" | "Unwound";
+export type Transaction = { reference: string; amountMinor: number; status: Status };
 
 const PAGE_SIZE = 50;
 

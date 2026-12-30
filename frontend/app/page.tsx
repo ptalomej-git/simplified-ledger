@@ -2,6 +2,7 @@
 
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { closeSuspense, createSuspense, getLedger, getTransactions, type Ledger, type Transaction } from "./api";
+import { statusLabels } from "./labels";
 import { formatCents, parseEuros } from "./money";
 
 type Message = { kind: "error" | "success"; text: string };
@@ -81,7 +82,7 @@ export default function LedgerPage() {
     operate(async () => {
       const updated = await closeSuspense(item.reference, action);
       setTransactions((current) => current?.map((t) => (t.reference === updated.reference ? updated : t)) ?? null);
-      setMessage({ kind: "success", text: `${updated.reference}: ${updated.status.toLowerCase()}.` });
+      setMessage({ kind: "success", text: `${updated.reference}: ${statusLabels[updated.status].toLowerCase()}.` });
       setLedger(await getLedger());
     });
 
@@ -193,7 +194,7 @@ export default function LedgerPage() {
                 <th scope="row">{item.reference}</th>
                 <td className="number">{formatCents(item.amountMinor)}</td>
                 <td>
-                  <span className={`status ${item.status.toLowerCase()}`}>{item.status}</span>
+                  <span className={`status ${item.status.toLowerCase()}`}>{statusLabels[item.status]}</span>
                 </td>
                 <td className="actions">
                   {item.status === "Suspense" && (
