@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using Dapper;
+using Ledger.Domain;
 using Ledger.Infrastructure;
 using Mediator;
 
@@ -25,11 +26,11 @@ internal sealed class ListSuspensesHandler(LedgerDatabase database) : IQueryHand
         if (query.Limit is not { } limit)
         {
             // Read row by row while the response is written, so a full list is never held in memory.
-            return new SuspensePage(ReadAsync(before, null, cancellationToken));
+            return new SuspensePage(ReadAsync(before, null, query.OpenOnly, cancellationToken));
         }
 
         // One extra row tells whether another page exists.
-        var rows = await ReadAsync(before, limit + 1L, cancellationToken).ToListAsync(cancellationToken);
+        var rows = await ReadAsync(before, limit + 1L, query.OpenOnly, cancellationToken).ToListAsync(cancellationToken);
         var page = rows.Take(limit).ToAsyncEnumerable();
         return rows.Count > limit ? new SuspensePage(page, rows[limit - 1].Reference) : new SuspensePage(page);
     }
@@ -43,11 +44,13 @@ internal sealed class ListSuspensesHandler(LedgerDatabase database) : IQueryHand
     }
 
     private async IAsyncEnumerable<SuspenseResponse> ReadAsync(
-        long before, long? limit, [EnumeratorCancellation] CancellationToken cancellationToken)
+        long before, long? limit, bool openOnly, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         await using var connection = await database.OpenConnectionAsync(cancellationToken);
+        // The status is a literal, not a parameter: only then is ix_suspenses_open certain to match.
+        var filter = openOnly ? $"AND status = '{SuspenseStatus.Suspense}'" : "";
         var rows = connection.QueryUnbufferedAsync<SuspenseResponse>(
-            $"SELECT {SuspenseSql.Columns} FROM ledger.suspenses WHERE id < @before ORDER BY id DESC LIMIT @limit",
+            $"SELECT {SuspenseSql.Columns} FROM ledger.suspenses WHERE id < @before {filter} ORDER BY id DESC LIMIT @limit",
             new { before, limit });
         await foreach (var row in rows.WithCancellation(cancellationToken))
         {

@@ -28,7 +28,7 @@ public class PaginationTests : LedgerTest
         while (next is not null)
         {
             var response = await Client.GetAsync(next);
-            seen.AddRange((await response.Content.ReadFromJsonAsync<List<SuspenseResponse>>())!.Select(s => s.Reference));
+            seen.AddRange(await ReadReferencesAsync(response));
             next = response.Headers.TryGetValues("Link", out var link) ? link.Single().Split('<', '>')[1] : null;
             await CreateAsync($"NEW-{seen.Count}", 1);
         }
@@ -47,6 +47,41 @@ public class PaginationTests : LedgerTest
         Assert.False(response.Headers.Contains("Link"));
     }
 
+    [Fact]
+    public async Task Open_filter_returns_only_open_suspenses_on_every_page()
+    {
+        await CreateManyAsync(7);
+        await CommitAsync("TX-6");
+        await UnwindAsync("TX-3");
+
+        var first = await Client.GetAsync("/api/suspenses?limit=3&open=true");
+        var next = Assert.Single(first.Headers.GetValues("Link")).Split('<', '>')[1];
+        var second = await Client.GetAsync(next);
+
+        Assert.Equal(["TX-7", "TX-5", "TX-4"], await ReadReferencesAsync(first));
+        Assert.Equal(["TX-2", "TX-1"], await ReadReferencesAsync(second));
+        Assert.False(second.Headers.Contains("Link"));
+        Assert.Equal(5, (await ListAsync("?open=true")).Count);
+        Assert.Equal(7, (await ListAsync("?open=false")).Count);
+    }
+
+    [Fact]
+    public async Task Open_filter_uses_its_index()
+    {
+        await ExecuteSqlAsync("""
+            INSERT INTO ledger.suspenses (reference, amount, status, closed_at)
+            SELECT 'OLD-' || i, 1, 'Unwound', now() FROM generate_series(1, 20000) i;
+            ANALYZE ledger.suspenses;
+            """);
+        await CreateManyAsync(3);
+
+        Assert.Equal(3, (await ListAsync("?open=true&limit=5")).Count);
+
+        await RestartAppAsync(); // PostgreSQL publishes the statistics of a connection when it closes.
+        Assert.Equal(["1"], await QuerySqlAsync(
+            "SELECT idx_scan::text FROM pg_stat_user_indexes WHERE indexrelname = 'ix_suspenses_open'"));
+    }
+
     [Theory]
     [InlineData("limit=-1")]
     [InlineData("limit=6")]
@@ -57,10 +92,15 @@ public class PaginationTests : LedgerTest
     [InlineData("limit=1&limit=2")]
     [InlineData("after=UNKNOWN")]
     [InlineData("after=")]
+    [InlineData("open=")]
+    [InlineData("open=yes")]
     public async Task Invalid_parameters_are_rejected(string query)
     {
         Assert.Equal(HttpStatusCode.BadRequest, (await Client.GetAsync($"/api/suspenses?{query}")).StatusCode);
     }
+
+    private static async Task<IEnumerable<string>> ReadReferencesAsync(HttpResponseMessage response) =>
+        (await response.Content.ReadFromJsonAsync<List<SuspenseResponse>>())!.Select(s => s.Reference);
 
     private async Task CreateManyAsync(int count)
     {

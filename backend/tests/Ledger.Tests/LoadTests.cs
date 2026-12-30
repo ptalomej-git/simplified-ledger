@@ -121,6 +121,7 @@ public class LoadTests(ITestOutputHelper output)
                         $"/api/suspenses/{transaction.Reference}/{(clientRandom.Next(2) == 0 ? "commit" : "unwind")}", HttpStatusCode.OK);
                     await SendAsync("ledger", HttpMethod.Get, "/api/ledger", HttpStatusCode.OK);
                     await SendAsync("first page", HttpMethod.Get, "/api/suspenses?limit=50", HttpStatusCode.OK);
+                    await SendAsync("open page", HttpMethod.Get, "/api/suspenses?limit=50&open=true", HttpStatusCode.OK);
                     await SendAsync("deep page", HttpMethod.Get,
                         $"/api/suspenses?limit=50&after=OLD-{clientRandom.Next(1, 1_000)}", HttpStatusCode.OK);
                 }

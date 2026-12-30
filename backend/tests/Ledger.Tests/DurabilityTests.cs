@@ -47,14 +47,15 @@ public class DurabilityTests : LedgerTest
     }
 
     [Fact]
-    public async Task Initial_script_is_applied_once_and_never_again()
+    public async Task Database_scripts_are_applied_once_and_never_again()
     {
         await CreateAsync("TX", 1_000);
         await CommitAsync("TX");
 
         await RestartAppAsync();
 
-        Assert.Equal(["0001_initial_schema.sql"], await QuerySqlAsync("SELECT scriptname FROM ledger.schema_versions"));
+        Assert.Equal(["0001_initial_schema.sql", "0002_open_suspenses_index.sql"],
+            await QuerySqlAsync("SELECT scriptname FROM ledger.schema_versions ORDER BY scriptname"));
         await AssertLedgerAsync(booked: 99_000, reserved: 0);
     }
 }

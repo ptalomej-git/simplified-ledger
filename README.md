@@ -105,7 +105,14 @@ e2e/                      browser tests
 - `limit`: 1 to `Ledger:Pagination:MaxPageSize` (default 1000, environment variable `Ledger__Pagination__MaxPageSize`);
   0 or no value means no limit.
 - `after`: reference of the last transaction already received.
+- `open=true`: only open suspenses, the ones that still need a commit or unwind.
 - A `Link: <...>; rel="next"` header is present when there are more transactions. The newest come first.
+
+The page shows 50 transactions at a time with **Newer** and **Older** buttons. There are no page numbers: they would need a
+count of all transactions, and rows would shift between pages whenever a new one arrives.
+
+The filter has its own partial index, `ix_suspenses_open`: on `id`, the sort order of the list, and only for open suspenses.
+Measured with 100 open suspenses older than 1,000,000 closed ones: 0.1 ms and 16 kB with the index, 46 ms without it.
 
 ### Interpretations of the specification
 

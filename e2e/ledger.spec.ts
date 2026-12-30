@@ -111,17 +111,41 @@ test("FR-05: an outdated page shows the reason and then the real state", async (
   await expect(row(page, reference)).toContainText("Committed");
 });
 
-test("FR-03: scrolling loads transactions beyond the first page", async ({ page, request }) => {
+test("FR-03: the list shows one page at a time", async ({ page, request }) => {
   const oldest = newReference();
-  for (const reference of [oldest, ...Array.from({ length: 60 }, newReference)]) {
+  const newest = newReference();
+  for (const reference of [oldest, ...Array.from({ length: 49 }, newReference), newest]) {
     expect((await request.post("/api/suspenses", { data: { reference, amountMinor: 1 } })).status()).toBe(201);
   }
   await page.reload();
-  await expect(page.getByRole("row")).toHaveCount(51); // The heading and the first 50 transactions.
+  await expect(page.getByRole("row")).toHaveCount(51); // The heading and 50 transactions.
+  await expect(row(page, newest)).toBeVisible();
   await expect(row(page, oldest)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Newer" })).toBeDisabled();
 
-  await page.getByRole("row").last().scrollIntoViewIfNeeded();
-  await page.mouse.wheel(0, 2_000);
-
+  await page.getByRole("button", { name: "Older" }).click();
+  await expect(page.getByText("Page 2")).toBeVisible();
   await expect(row(page, oldest)).toBeVisible();
+  await expect(row(page, newest)).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Newer" }).click();
+  await expect(page.getByText("Page 1")).toBeVisible();
+  await expect(row(page, newest)).toBeVisible();
+  await expect(row(page, oldest)).toHaveCount(0);
+});
+
+test("FR-03: the list can be limited to open suspenses", async ({ page, request }) => {
+  const [open, closed] = [newReference(), newReference()];
+  await create(page, closed, "1");
+  await expect(row(page, closed)).toBeVisible();
+  await create(page, open, "1");
+  await expect(row(page, open)).toBeVisible();
+  expect((await request.post(`/api/suspenses/${closed}/unwind`)).ok()).toBeTruthy();
+
+  await page.getByLabel("Show suspenses only").check();
+  await expect(row(page, closed)).toHaveCount(0);
+  await expect(row(page, open)).toBeVisible();
+
+  await page.getByLabel("Show suspenses only").uncheck();
+  await expect(row(page, closed)).toContainText("Unwound");
 });

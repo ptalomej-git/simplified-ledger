@@ -22,9 +22,11 @@ export async function getLedger(): Promise<Ledger> {
   return (await send("/api/ledger")).json();
 }
 
-export async function getTransactions(after?: string): Promise<{ items: Transaction[]; hasMore: boolean }> {
+/** One page, newest first, starting after the given transaction. */
+export async function getTransactions(after?: string, openOnly = false): Promise<{ items: Transaction[]; hasMore: boolean }> {
   const query = new URLSearchParams({ limit: String(PAGE_SIZE) });
   if (after) query.set("after", after);
+  if (openOnly) query.set("open", "true");
   const response = await send(`/api/suspenses?${query}`);
   return { items: await response.json(), hasMore: response.headers.has("Link") };
 }

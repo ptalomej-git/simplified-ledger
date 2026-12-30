@@ -6,16 +6,20 @@ import { statusLabels } from "./labels";
 import { formatCents, parseEuros } from "./money";
 
 type Message = { kind: "error" | "success"; text: string };
+/** What the list shows. `cursors` has the last transaction of every page before this one, so it is empty on page 1. */
+type View = { openOnly: boolean; cursors: string[] };
 
 export default function LedgerPage() {
   const [ledger, setLedger] = useState<Ledger | null>(null);
   const [transactions, setTransactions] = useState<Transaction[] | null>(null);
-  const [hasMore, setHasMore] = useState(false);
+  const [hasOlder, setHasOlder] = useState(false);
+  const [view, setView] = useState<View>({ openOnly: false, cursors: [] });
+  // The checkbox reacts at once; if its list cannot be loaded, it goes back to what is on the screen.
+  const [wantedFilter, setWantedFilter] = useState<boolean | null>(null);
   const [reference, setReference] = useState("");
   const [amount, setAmount] = useState("");
   const [message, setMessage] = useState<Message | null>(null);
   const [busy, setBusy] = useState(false);
-  const [loadMoreFailed, setLoadMoreFailed] = useState(false);
   // One request sequence at a time: an older answer can never overwrite a newer one.
   const running = useRef(false);
 
@@ -33,12 +37,13 @@ export default function LedgerPage() {
     }
   }, []);
 
-  const reload = useCallback(async () => {
-    const [balances, page] = await Promise.all([getLedger(), getTransactions()]);
+  /** Loads the balances and one page. The old page stays until the new one has arrived. */
+  const load = useCallback(async (next: View) => {
+    const [balances, page] = await Promise.all([getLedger(), getTransactions(next.cursors.at(-1), next.openOnly)]);
     setLedger(balances);
     setTransactions(page.items);
-    setHasMore(page.hasMore);
-    setLoadMoreFailed(false);
+    setHasOlder(page.hasMore);
+    setView(next);
   }, []);
 
   /** Runs an operation; if it fails, shows the reason next to the actual state of the ledger. */
@@ -49,7 +54,7 @@ export default function LedgerPage() {
         await operation();
       } catch (error) {
         setMessage({ kind: "error", text: (error as Error).message });
-        await reload().catch(() => undefined);
+        await load(view).catch(() => undefined);
       }
     });
 
@@ -74,7 +79,7 @@ export default function LedgerPage() {
       });
       setReference("");
       setAmount("");
-      await reload();
+      await load({ ...view, cursors: [] }); // The new transaction is at the top of page 1.
     });
   };
 
@@ -86,40 +91,23 @@ export default function LedgerPage() {
       setLedger(await getLedger());
     });
 
-  const refresh = useCallback(
-    () =>
+  const show = useCallback(
+    (next: View) =>
       run(async () => {
-        await reload();
+        await load(next);
         setMessage(null);
       }),
-    [run, reload],
+    [run, load],
   );
 
+  useEffect(() => void show({ openOnly: false, cursors: [] }), [show]);
+
+  const filter = async (openOnly: boolean) => {
+    setWantedFilter(openOnly);
+    await show({ openOnly, cursors: [] });
+    setWantedFilter(null);
+  };
   const last = transactions?.at(-1)?.reference;
-  const loadMore = useCallback(
-    () =>
-      run(async () => {
-        setLoadMoreFailed(true); // Cleared below, once the page has arrived.
-        const page = await getTransactions(last);
-        setTransactions((current) => [...(current ?? []), ...page.items]);
-        setHasMore(page.hasMore);
-        setLoadMoreFailed(false);
-      }),
-    [run, last],
-  );
-
-  useEffect(() => void refresh(), [refresh]);
-
-  // Loads the next page when the button scrolls into view. After a failed load it waits for a click.
-  const moreButton = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (!moreButton.current || busy || loadMoreFailed) return;
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) void loadMore();
-    });
-    observer.observe(moreButton.current);
-    return () => observer.disconnect();
-  }, [loadMore, busy, loadMoreFailed, hasMore]);
 
   const balances = [
     ["Booked balance", ledger?.bookedMinor],
@@ -131,7 +119,7 @@ export default function LedgerPage() {
     <main>
       <header>
         <h1>Simplified Ledger</h1>
-        <button type="button" className="quiet" onClick={() => void refresh()} disabled={busy}>
+        <button type="button" className="quiet" onClick={() => void show(view)} disabled={busy}>
           Refresh
         </button>
       </header>
@@ -174,8 +162,40 @@ export default function LedgerPage() {
         )}
       </div>
 
-      <h2>Transactions</h2>
-      {transactions?.length === 0 && <p className="empty">No transactions yet.</p>}
+      <div className="list-heading">
+        <h2>Transactions</h2>
+        <label>
+          <input
+            type="checkbox"
+            checked={wantedFilter ?? view.openOnly}
+            onChange={(e) => void filter(e.target.checked)}
+            disabled={busy}
+          />
+          Show suspenses only
+        </label>
+        <nav aria-label="Pages">
+          <button
+            type="button"
+            className="quiet"
+            onClick={() => void show({ ...view, cursors: view.cursors.slice(0, -1) })}
+            disabled={busy || view.cursors.length === 0}
+          >
+            ← Newer
+          </button>
+          <span>Page {view.cursors.length + 1}</span>
+          <button
+            type="button"
+            className="quiet"
+            onClick={() => last && void show({ ...view, cursors: [...view.cursors, last] })}
+            disabled={busy || !hasOlder}
+          >
+            Older →
+          </button>
+        </nav>
+      </div>
+      {transactions?.length === 0 && (
+        <p className="empty">{view.openOnly ? "No suspenses." : "No transactions yet."}</p>
+      )}
       {transactions !== null && transactions.length > 0 && (
         <table>
           <thead>
@@ -212,11 +232,6 @@ export default function LedgerPage() {
             ))}
           </tbody>
         </table>
-      )}
-      {hasMore && (
-        <button ref={moreButton} type="button" className="quiet more" onClick={() => void loadMore()} disabled={busy}>
-          Load more
-        </button>
       )}
     </main>
   );

@@ -22,9 +22,15 @@ internal static class ListSuspensesEndpoint
                     $"The limit must be a whole number from 1 to {max}, or 0 for no limit.").ToHttp();
             }
 
+            var openOnly = false;
+            if (context.Request.Query.TryGetValue("open", out var rawOpen) && !bool.TryParse(rawOpen, out openOnly))
+            {
+                return new Error(ErrorKind.Invalid, "invalid_open", "'open' must be true or false.").ToHttp();
+            }
+
             var after = context.Request.Query.TryGetValue("after", out var rawAfter) ? rawAfter.ToString() : null;
             var page = after is null || Reference.IsValid(after)
-                ? await sender.Send(new ListSuspensesQuery(limit == 0 ? null : limit, after), cancellationToken)
+                ? await sender.Send(new ListSuspensesQuery(limit == 0 ? null : limit, after, openOnly), cancellationToken)
                 : null;
             if (page is null)
             {
@@ -34,7 +40,8 @@ internal static class ListSuspensesEndpoint
 
             if (page.NextAfter is not null)
             {
-                context.Response.Headers.Link = $"</api/suspenses?limit={limit}&after={page.NextAfter}>; rel=\"next\"";
+                var filter = openOnly ? "&open=true" : "";
+                context.Response.Headers.Link = $"</api/suspenses?limit={limit}&after={page.NextAfter}{filter}>; rel=\"next\"";
             }
 
             return Results.Ok(page.Items);
