@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace Ledger;
+namespace Ledger.Domain;
 
 internal static partial class Reference
 {

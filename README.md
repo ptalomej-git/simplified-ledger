@@ -39,13 +39,29 @@ An optional test measures the API with 1,000,000 recorded transactions. It overw
 docker compose -f docker-compose.tests.yml run --build --rm tests --filter Category=Million --logger "console;verbosity=detailed"
 ```
 
+## Structure
+
+```
+backend/
+  Ledger.slnx
+  src/Host/               starts the application: logging, error handling
+  src/Modules/Ledger/
+    Domain/               reference rules, statuses
+    Features/             one folder per operation: command or query, handler, endpoint
+    Infrastructure/       connection pool, locking transaction, schema
+    Cqrs/                 handler interfaces, command result, operation log
+    LedgerModule.cs       the only public type
+  tests/Ledger.Tests/
+frontend/                 Next.js page
+```
+
 ## Design decisions
 
 - **A module, ready for a modular monolith.** `Ledger` is the module and `Host` the application that runs it. The module
   exposes one public type with two methods, `AddLedgerModule` and `MapLedgerModule`; a test guards that boundary. It owns
   its connection pool and the database schema `ledger`. Other modules would need a public contracts project, and
   integration events with an outbox; neither is here, because nothing would use them yet.
-- **CQRS, one file per use case.** `Features/` holds three commands (`CreateSuspense`, `CommitSuspense`,
+- **CQRS, one folder per use case.** `Features/` holds three commands (`CreateSuspense`, `CommitSuspense`,
   `UnwindSuspense`) and two queries (`GetLedger`, `ListSuspenses`), each with its handler and endpoint. Commands run in a
   `LedgerTransaction`; queries only read and take no lock. Both sides share one database: separate stores would add
   eventual consistency that a ledger page does not need.
@@ -91,7 +107,7 @@ docker compose -f docker-compose.tests.yml run --build --rm tests --filter Categ
 
 ## Requirements
 
-Tests are in `backend/Ledger.Tests`, the ledger module in `backend/Ledger`, its host in `backend/Host`, the page in `frontend/app`.
+Tests are in `backend/tests/Ledger.Tests`, the ledger module in `backend/src/Modules/Ledger`, the page in `frontend/app`.
 
 | Requirement | Implementation | Verification |
 |---|---|---|

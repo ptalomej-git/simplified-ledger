@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace Ledger.Features;
+namespace Ledger.Features.ListSuspenses;
 
 internal sealed class PaginationOptions
 {

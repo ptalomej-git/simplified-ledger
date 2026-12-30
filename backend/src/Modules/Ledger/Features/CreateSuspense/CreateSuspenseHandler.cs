@@ -1,0 +1,46 @@
+using Ledger.Cqrs;
+using Ledger.Domain;
+using Ledger.Infrastructure;
+
+namespace Ledger.Features.CreateSuspense;
+
+internal sealed class CreateSuspenseHandler(LedgerDatabase database) : ICommandHandler<CreateSuspenseCommand>
+{
+    public async Task<CommandResult> HandleAsync(CreateSuspenseCommand command)
+    {
+        if (!Reference.IsValid(command.Reference))
+        {
+            return new Error(ErrorKind.Invalid, "invalid_reference", Reference.Rule);
+        }
+
+        if (command.AmountMinor is not > 0)
+        {
+            return new Error(ErrorKind.Invalid, "invalid_amount", "The amount must be a positive whole number of cents.");
+        }
+
+        var reference = command.Reference!;
+        var amount = command.AmountMinor.Value;
+        await using var ledger = await LedgerTransaction.BeginAsync(database);
+
+        // Before the funds check: a replay must succeed even when the money is no longer available.
+        var existing = await ledger.FindSuspenseAsync(reference);
+        if (existing is not null)
+        {
+            return existing.AmountMinor == amount
+                ? CommandResult.Replay(existing)
+                : new Error(ErrorKind.Conflict, "reference_conflict", "This reference is already used with a different amount.");
+        }
+
+        if (amount > ledger.Available)
+        {
+            return new Error(ErrorKind.Conflict, "insufficient_funds", "The amount exceeds the available balance.");
+        }
+
+        await ledger.ExecuteAsync("UPDATE ledger.ledger SET reserved = reserved + @amount WHERE id = 1", new { amount });
+        var created = await ledger.QuerySingleAsync<SuspenseResponse>(
+            $"INSERT INTO ledger.suspenses (reference, amount) VALUES (@reference, @amount) RETURNING {SuspenseSql.Columns}",
+            new { reference, amount });
+        await ledger.CommitAsync();
+        return CommandResult.Done(created);
+    }
+}

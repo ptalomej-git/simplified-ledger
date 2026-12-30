@@ -1,5 +1,9 @@
 using Ledger.Cqrs;
-using Ledger.Features;
+using Ledger.Features.CommitSuspense;
+using Ledger.Features.CreateSuspense;
+using Ledger.Features.GetLedger;
+using Ledger.Features.ListSuspenses;
+using Ledger.Features.UnwindSuspense;
 using Ledger.Infrastructure;
 
 namespace Ledger;
@@ -20,11 +24,11 @@ public static class LedgerModule
         services.AddHostedService<DatabaseInitializer>();
 
         return services
-            .AddCommand<CreateSuspense, CreateSuspenseHandler>()
-            .AddCommand<CommitSuspense, CommitSuspenseHandler>()
-            .AddCommand<UnwindSuspense, UnwindSuspenseHandler>()
-            .AddQuery<GetLedger, LedgerResponse, GetLedgerHandler>()
-            .AddQuery<ListSuspenses, SuspensePage?, ListSuspensesHandler>();
+            .AddCommand<CreateSuspenseCommand, CreateSuspenseHandler>()
+            .AddCommand<CommitSuspenseCommand, CommitSuspenseHandler>()
+            .AddCommand<UnwindSuspenseCommand, UnwindSuspenseHandler>()
+            .AddQuery<GetLedgerQuery, LedgerResponse, GetLedgerHandler>()
+            .AddQuery<ListSuspensesQuery, SuspensePage?, ListSuspensesHandler>();
     }
 
     public static IEndpointRouteBuilder MapLedgerModule(this IEndpointRouteBuilder app)

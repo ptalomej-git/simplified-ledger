@@ -1,4 +1,5 @@
 using Ledger.Cqrs;
+using Ledger.Domain;
 using Ledger.Infrastructure;
 
 namespace Ledger.Features;
