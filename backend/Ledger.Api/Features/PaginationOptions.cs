@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace Ledger.Api;
+namespace Ledger.Api.Features;
 
 public sealed class PaginationOptions
 {

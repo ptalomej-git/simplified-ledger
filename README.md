@@ -41,6 +41,11 @@ docker compose -f docker-compose.tests.yml run --build --rm tests --filter Categ
 
 ## Design decisions
 
+- **CQRS, one file per use case.** `Features/` holds three commands (`CreateSuspense`, `CommitSuspense`,
+  `UnwindSuspense`) and two queries (`GetLedger`, `ListSuspenses`), each with its handler and endpoint. Commands run in a
+  `LedgerTransaction`; queries only read and take no lock. Both sides share one database: separate stores would add
+  eventual consistency that a ledger page does not need.
+- **No MediatR.** Two small interfaces and a logging decorator cover five use cases without a dependency.
 - **One lock for all writes.** Each operation is one database transaction that first locks the single `ledger` row.
   Writes run one after another, so the checks after the lock cannot be invalidated by a competing request.
   Success is reported only after `COMMIT`. Database constraints are a second barrier against negative balances.
@@ -83,16 +88,16 @@ Tests are in `backend/Ledger.Tests`, the API in `backend/Ledger.Api`, the page i
 
 | Requirement | Implementation | Verification |
 |---|---|---|
-| BR-01, BR-02, BR-03 | `LedgerStore.CreateAsync`, `CloseAsync` | `OperationTests` |
-| BR-04 | `suspenses` table, `LedgerStore.ListAsync` | `OperationTests`, `PaginationTests` |
-| BR-05 | `Reference`, `Endpoints.CreateAsync`, `schema.sql` | `ValidationTests` |
+| BR-01, BR-02, BR-03 | `CreateSuspense`, `CommitSuspense`, `UnwindSuspense` | `OperationTests` |
+| BR-04 | `suspenses` table, `ListSuspenses` | `OperationTests`, `PaginationTests` |
+| BR-05 | `Reference`, `CreateSuspense`, `schema.sql` | `ValidationTests` |
 | BR-06 | Funds check under the lock, `CHECK` constraints | `OperationTests`, `ConcurrencyTests` |
-| BR-07, BR-08 | `LedgerStore`, `UNIQUE (reference)` | `OperationTests` |
-| BR-09 | `SELECT ... FOR UPDATE` on `ledger` | `ConcurrencyTests` |
+| BR-07, BR-08 | `CreateSuspense`, `SuspenseClosing`, `UNIQUE (reference)` | `OperationTests` |
+| BR-09 | `LedgerTransaction`: `SELECT ... FOR UPDATE` on `ledger` | `ConcurrencyTests` |
 | BR-10 | Database transactions, `ledger-data` volume | `DurabilityTests`; by hand: `down` and `up` |
 | NFR-01 | PostgreSQL write-ahead log, reply after `COMMIT` | By hand: database process and containers killed during writes, every acknowledged operation present afterwards |
 | NFR-02 | | `LoadTests`: API and database limited to 1 CPU and 512 MB each |
-| NFR-03 | `Endpoints`, exception handler in `Program.cs` | `ValidationTests`, `DurabilityTests`; by hand: database stopped |
-| NFR-04 | `Accept` and `Reject` in `Endpoints` | By hand: `docker compose logs api` |
+| NFR-03 | Command handlers, `Error`, exception handler in `Program.cs` | `ValidationTests`, `DurabilityTests`; by hand: database stopped |
+| NFR-04 | `LoggingCommandHandler` | By hand: `docker compose logs api` |
 | FR-01 to FR-05 | `frontend/app/page.tsx` | By hand in a browser |
-| Contract (section 7) | `Endpoints`, `Contracts.cs` | `OperationTests`, `ValidationTests` |
+| Contract (section 7) | `Features`, `Contracts.cs` | `OperationTests`, `ValidationTests` |

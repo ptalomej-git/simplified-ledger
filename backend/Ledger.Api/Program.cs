@@ -1,4 +1,7 @@
 using Ledger.Api;
+using Ledger.Api.Cqrs;
+using Ledger.Api.Features;
+using Ledger.Api.Infrastructure;
 using Microsoft.AspNetCore.Diagnostics;
 using Npgsql;
 
@@ -18,7 +21,12 @@ builder.Services.AddOptions<PaginationOptions>()
 builder.Services.AddProblemDetails();
 builder.Services.AddSingleton(services =>
     NpgsqlDataSource.Create(services.GetRequiredService<IConfiguration>().GetConnectionString("Ledger")!));
-builder.Services.AddSingleton<LedgerStore>();
+builder.Services
+    .AddCommand<CreateSuspense, CreateSuspenseHandler>()
+    .AddCommand<CommitSuspense, CommitSuspenseHandler>()
+    .AddCommand<UnwindSuspense, UnwindSuspenseHandler>()
+    .AddQuery<GetLedger, LedgerResponse, GetLedgerHandler>()
+    .AddQuery<ListSuspenses, SuspensePage?, ListSuspensesHandler>();
 
 var app = builder.Build();
 
@@ -34,9 +42,14 @@ app.UseExceptionHandler(new ExceptionHandlerOptions
     }
 });
 app.UseStatusCodePages();
-app.MapLedgerEndpoints();
 
-await app.Services.GetRequiredService<LedgerStore>().InitializeAsync();
+app.MapCreateSuspense();
+app.MapCommitSuspense();
+app.MapUnwindSuspense();
+app.MapGetLedger();
+app.MapListSuspenses();
+
+await DatabaseInitializer.RunAsync(app.Services.GetRequiredService<NpgsqlDataSource>());
 await app.RunAsync();
 
 public partial class Program;
