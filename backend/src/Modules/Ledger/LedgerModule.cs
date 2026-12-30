@@ -5,6 +5,7 @@ using Ledger.Features.GetLedger;
 using Ledger.Features.ListSuspenses;
 using Ledger.Features.UnwindSuspense;
 using Ledger.Infrastructure;
+using Mediator;
 
 namespace Ledger;
 
@@ -23,12 +24,14 @@ public static class LedgerModule
             ?? throw new InvalidOperationException("The connection string 'Ledger' is missing.")));
         services.AddHostedService<DatabaseMigrator>();
 
-        return services
-            .AddCommand<CreateSuspenseCommand, CreateSuspenseHandler>()
-            .AddCommand<CommitSuspenseCommand, CommitSuspenseHandler>()
-            .AddCommand<UnwindSuspenseCommand, UnwindSuspenseHandler>()
-            .AddQuery<GetLedgerQuery, LedgerResponse, GetLedgerHandler>()
-            .AddQuery<ListSuspensesQuery, SuspensePage?, ListSuspensesHandler>();
+        // Generated at build time: finds the handlers in this project and wraps the commands in the operation log.
+        return services.AddMediator((MediatorOptions options) =>
+        {
+            options.ServiceLifetime = ServiceLifetime.Singleton;
+            options.GenerateTypesAsInternal = true;
+            options.Assemblies = [typeof(LedgerModule)];
+            options.PipelineBehaviors = [typeof(LoggingBehavior<,>)];
+        });
     }
 
     public static IEndpointRouteBuilder MapLedgerModule(this IEndpointRouteBuilder app)

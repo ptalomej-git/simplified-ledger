@@ -4,6 +4,7 @@ using System.Text;
 using Dapper;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 
 namespace Ledger.Tests;
@@ -17,9 +18,12 @@ public abstract class LedgerTest : IAsyncLifetime
         Environment.GetEnvironmentVariable("TEST_DB") ?? "Host=localhost;Username=ledger;Password=ledger";
 
     private readonly string _database = $"test_{Guid.NewGuid():N}";
+    private readonly OperationLogProvider _operationLog = new();
     private WebApplicationFactory<Program> _app = null!;
 
     protected HttpClient Client { get; private set; } = null!;
+
+    protected IEnumerable<string> OperationLog => _operationLog.Lines;
 
     protected string ConnectionString => $"{Server};Database={_database};Maximum Pool Size=20";
 
@@ -85,6 +89,7 @@ public abstract class LedgerTest : IAsyncLifetime
     {
         _app = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder
             .UseSetting("ConnectionStrings:Ledger", ConnectionString)
+            .ConfigureLogging(logging => logging.AddProvider(_operationLog))
             .UseSetting("Pagination:MaxPageSize", MaxPageSize.ToString()));
         Client = _app.CreateClient();
     }

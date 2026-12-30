@@ -49,7 +49,7 @@ backend/
     Domain/               reference rules, statuses
     Features/             one folder per operation: command or query, handler, endpoint
     Infrastructure/       connection pool, locking transaction, database scripts
-    Cqrs/                 handler interfaces, command result, operation log
+    Cqrs/                 command contract, command result, operation log
     LedgerModule.cs       the only public type
   tests/Ledger.Tests/
 frontend/                 Next.js page
@@ -65,10 +65,10 @@ frontend/                 Next.js page
   `UnwindSuspense`) and two queries (`GetLedger`, `ListSuspenses`), each with its handler and endpoint. Commands run in a
   `LedgerTransaction`; queries only read and take no lock. Both sides share one database: separate stores would add
   eventual consistency that a ledger page does not need.
-- **Own CQRS interfaces, for this size only.** Two small interfaces and a logging decorator cover five use cases without a
-  dependency. In a real project I would use a library the team already knows, such as MediatR or Mediator: it registers
-  handlers automatically and has a ready pipeline for logging and validation. MediatR 13 and later needs a license
-  (free for small companies). The handlers would stay almost the same, and the decorator would become a pipeline behavior.
+- **Mediator (the source-generated library, MIT)** connects endpoints and handlers. It finds the handlers at build time, and
+  a command without a handler is reported by the compiler. `LoggingBehavior` in its pipeline writes the operation log.
+  MediatR has a very similar API, but its versions from 13 on need a license (free for small companies).
+  With a second module, each module would need its own mediator type instead of the shared `ISender`.
 - **One lock for all writes.** Each operation is one database transaction that first locks the single `ledger` row.
   Writes run one after another, so the checks after the lock cannot be invalidated by a competing request.
   Success is reported only after `COMMIT`. Database constraints are a second barrier against negative balances.
@@ -124,6 +124,6 @@ Tests are in `backend/tests/Ledger.Tests`, the ledger module in `backend/src/Mod
 | NFR-01 | PostgreSQL write-ahead log, reply after `COMMIT` | By hand: database process and containers killed during writes, every acknowledged operation present afterwards |
 | NFR-02 | | `LoadTests`: API and database limited to 1 CPU and 512 MB each |
 | NFR-03 | Command handlers, `Error`, exception handler in `Program.cs` | `ValidationTests`, `DurabilityTests`; by hand: database stopped |
-| NFR-04 | `LoggingCommandHandler` | By hand: `docker compose logs api` |
+| NFR-04 | `LoggingBehavior` | `LoggingTests`; by hand: `docker compose logs api` |
 | FR-01 to FR-05 | `frontend/app/page.tsx` | By hand in a browser |
 | Contract (section 7) | `Features`, `Contracts.cs` | `OperationTests`, `ValidationTests` |

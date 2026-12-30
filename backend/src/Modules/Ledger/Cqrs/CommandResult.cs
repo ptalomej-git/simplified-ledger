@@ -24,7 +24,7 @@ internal sealed record Error(ErrorKind Kind, string Code, string Detail)
 }
 
 /// <summary>Either the transaction after a successful command, or the reason for a rejection.</summary>
-internal sealed record CommandResult
+internal record CommandResult
 {
     private CommandResult()
     {

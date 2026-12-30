@@ -1,6 +1,7 @@
 using System.Globalization;
 using Ledger.Cqrs;
 using Ledger.Domain;
+using Mediator;
 using Microsoft.Extensions.Options;
 
 namespace Ledger.Features.ListSuspenses;
@@ -9,7 +10,7 @@ internal static class ListSuspensesEndpoint
 {
     public static void MapListSuspenses(this IEndpointRouteBuilder app) =>
         app.MapGet("/api/suspenses", async (
-            HttpContext context, IQueryHandler<ListSuspensesQuery, SuspensePage?> handler,
+            HttpContext context, ISender sender,
             IOptions<PaginationOptions> options, CancellationToken cancellationToken) =>
         {
             var limit = 0;
@@ -23,7 +24,7 @@ internal static class ListSuspensesEndpoint
 
             var after = context.Request.Query.TryGetValue("after", out var rawAfter) ? rawAfter.ToString() : null;
             var page = after is null || Reference.IsValid(after)
-                ? await handler.HandleAsync(new ListSuspensesQuery(limit == 0 ? null : limit, after), cancellationToken)
+                ? await sender.Send(new ListSuspensesQuery(limit == 0 ? null : limit, after), cancellationToken)
                 : null;
             if (page is null)
             {

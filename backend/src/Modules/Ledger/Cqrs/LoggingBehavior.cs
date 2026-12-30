@@ -1,12 +1,16 @@
+using Mediator;
+
 namespace Ledger.Cqrs;
 
 /// <summary>Writes one line for every command, successful or rejected, so that no handler can forget to.</summary>
-internal sealed class LoggingCommandHandler<TCommand>(ICommandHandler<TCommand> inner, ILogger<TCommand> logger)
-    : ICommandHandler<TCommand> where TCommand : ICommand
+internal sealed class LoggingBehavior<TCommand, TResult>(ILogger<TCommand> logger) : IPipelineBehavior<TCommand, TResult>
+    where TCommand : ISuspenseCommand
+    where TResult : CommandResult
 {
-    public async Task<CommandResult> HandleAsync(TCommand command)
+    public async ValueTask<TResult> Handle(
+        TCommand command, MessageHandlerDelegate<TCommand, TResult> next, CancellationToken cancellationToken)
     {
-        var result = await inner.HandleAsync(command);
+        var result = await next(command, cancellationToken);
         if (result.Error is null)
         {
             logger.LogInformation(

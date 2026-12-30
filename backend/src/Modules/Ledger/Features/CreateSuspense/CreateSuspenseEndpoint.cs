@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Ledger.Cqrs;
+using Mediator;
 
 namespace Ledger.Features.CreateSuspense;
 
@@ -15,7 +16,7 @@ internal static class CreateSuspenseEndpoint
 
     public static void MapCreateSuspense(this IEndpointRouteBuilder app) =>
         app.MapPost("/api/suspenses", async (
-            HttpRequest request, ICommandHandler<CreateSuspenseCommand> handler, ILogger<CreateSuspenseCommand> logger) =>
+            HttpRequest request, ISender sender, ILogger<CreateSuspenseCommand> logger) =>
         {
             CreateSuspenseCommand? command;
             try
@@ -32,7 +33,7 @@ internal static class CreateSuspenseEndpoint
                 return error.ToHttp();
             }
 
-            var result = await handler.HandleAsync(command ?? new CreateSuspenseCommand(null, null));
+            var result = await sender.Send(command ?? new CreateSuspenseCommand(null, null));
             return result.ToHttp(StatusCodes.Status201Created);
         });
 }

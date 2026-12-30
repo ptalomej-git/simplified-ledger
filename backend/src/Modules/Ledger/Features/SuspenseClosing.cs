@@ -10,7 +10,7 @@ namespace Ledger.Features;
 /// </summary>
 internal static class SuspenseClosing
 {
-    public static async Task<CommandResult> CloseAsync(
+    public static async ValueTask<CommandResult> CloseAsync(
         LedgerDatabase database, string? reference, string finalStatus, string updateBalances)
     {
         if (!Reference.IsValid(reference))

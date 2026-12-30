@@ -1,12 +1,13 @@
 using Ledger.Cqrs;
 using Ledger.Domain;
 using Ledger.Infrastructure;
+using Mediator;
 
 namespace Ledger.Features.CreateSuspense;
 
-internal sealed class CreateSuspenseHandler(LedgerDatabase database) : ICommandHandler<CreateSuspenseCommand>
+internal sealed class CreateSuspenseHandler(LedgerDatabase database) : ICommandHandler<CreateSuspenseCommand, CommandResult>
 {
-    public async Task<CommandResult> HandleAsync(CreateSuspenseCommand command)
+    public async ValueTask<CommandResult> Handle(CreateSuspenseCommand command, CancellationToken cancellationToken)
     {
         if (!Reference.IsValid(command.Reference))
         {

@@ -1,14 +1,14 @@
 using System.Runtime.CompilerServices;
 using Dapper;
-using Ledger.Cqrs;
 using Ledger.Infrastructure;
+using Mediator;
 
 namespace Ledger.Features.ListSuspenses;
 
 /// <summary>Returns null when After is unknown.</summary>
 internal sealed class ListSuspensesHandler(LedgerDatabase database) : IQueryHandler<ListSuspensesQuery, SuspensePage?>
 {
-    public async Task<SuspensePage?> HandleAsync(ListSuspensesQuery query, CancellationToken cancellationToken)
+    public async ValueTask<SuspensePage?> Handle(ListSuspensesQuery query, CancellationToken cancellationToken)
     {
         var before = long.MaxValue;
         if (query.After is not null)
