@@ -45,4 +45,16 @@ public class DurabilityTests : LedgerTest
         Assert.Equal(HttpStatusCode.OK, (await CommitAsync("TX")).StatusCode);
         await AssertLedgerAsync(booked: 99_000, reserved: 0);
     }
+
+    [Fact]
+    public async Task Initial_script_is_applied_once_and_never_again()
+    {
+        await CreateAsync("TX", 1_000);
+        await CommitAsync("TX");
+
+        await RestartAppAsync();
+
+        Assert.Equal(["0001_initial_schema.sql"], await QuerySqlAsync("SELECT scriptname FROM ledger.schema_versions"));
+        await AssertLedgerAsync(booked: 99_000, reserved: 0);
+    }
 }

@@ -43,6 +43,12 @@ public abstract class LedgerTest : IAsyncLifetime
 
     protected Task ExecuteSqlAsync(string sql) => ExecuteAsync($"{ConnectionString};Pooling=false", sql);
 
+    protected async Task<IEnumerable<string>> QuerySqlAsync(string sql)
+    {
+        await using var connection = new NpgsqlConnection($"{ConnectionString};Pooling=false");
+        return await connection.QueryAsync<string>(sql);
+    }
+
     protected Task<HttpResponseMessage> CreateAsync(string reference, long amount) =>
         Client.PostAsJsonAsync("/api/suspenses", new { reference, amountMinor = amount });
 

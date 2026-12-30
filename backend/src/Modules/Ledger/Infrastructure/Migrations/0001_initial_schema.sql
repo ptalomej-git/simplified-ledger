@@ -1,13 +1,6 @@
--- Runs on every start and never overwrites existing data.
--- The lock keeps two instances from creating the schema at the same time.
-SELECT pg_advisory_xact_lock(4242);
-
--- The module keeps its tables in its own schema; other modules must not use them.
-CREATE SCHEMA IF NOT EXISTS ledger;
-
 -- One row that every write updates. The free space is meant for new row versions, so that updates stay HOT.
 -- booked and reserved must stay out of indexes for the same reason.
-CREATE TABLE IF NOT EXISTS ledger.ledger (
+CREATE TABLE ledger.ledger (
     id       smallint NOT NULL,
     booked   bigint   NOT NULL,
     reserved bigint   NOT NULL,
@@ -19,7 +12,7 @@ CREATE TABLE IF NOT EXISTS ledger.ledger (
 ) WITH (fillfactor = 50);
 
 -- The primary key and the unique constraint also create the indexes behind the history order and every lookup.
-CREATE TABLE IF NOT EXISTS ledger.suspenses (
+CREATE TABLE ledger.suspenses (
     id         bigint      GENERATED ALWAYS AS IDENTITY (SEQUENCE NAME ledger.sq_suspenses_id),
     reference  varchar(64) COLLATE "C" NOT NULL,
     amount     bigint      NOT NULL,
@@ -37,5 +30,4 @@ COMMENT ON COLUMN ledger.ledger.booked IS 'EUR cents';
 COMMENT ON COLUMN ledger.ledger.reserved IS 'EUR cents; equals the sum of suspenses in status Suspense';
 COMMENT ON COLUMN ledger.suspenses.amount IS 'EUR cents';
 
-INSERT INTO ledger.ledger (id, booked, reserved) VALUES (1, 100000, 0)
-ON CONFLICT (id) DO NOTHING;
+INSERT INTO ledger.ledger (id, booked, reserved) VALUES (1, 100000, 0);

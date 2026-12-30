@@ -21,7 +21,7 @@ public static class LedgerModule
         services.AddSingleton(_ => new LedgerDatabase(
             configuration.GetConnectionString("Ledger")
             ?? throw new InvalidOperationException("The connection string 'Ledger' is missing.")));
-        services.AddHostedService<DatabaseInitializer>();
+        services.AddHostedService<DatabaseMigrator>();
 
         return services
             .AddCommand<CreateSuspenseCommand, CreateSuspenseHandler>()

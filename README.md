@@ -48,7 +48,7 @@ backend/
   src/Modules/Ledger/
     Domain/               reference rules, statuses
     Features/             one folder per operation: command or query, handler, endpoint
-    Infrastructure/       connection pool, locking transaction, schema
+    Infrastructure/       connection pool, locking transaction, database scripts
     Cqrs/                 handler interfaces, command result, operation log
     LedgerModule.cs       the only public type
   tests/Ledger.Tests/
@@ -73,6 +73,9 @@ frontend/                 Next.js page
   Writes run one after another, so the checks after the lock cannot be invalidated by a competing request.
   Success is reported only after `COMMIT`. Database constraints are a second barrier against negative balances.
 - **Idempotency by reference.** A replay is looked up under the same lock, before the funds check.
+- **Versioned database scripts (DbUp).** The first version of the database is `Migrations/0001_initial_schema.sql`. Scripts
+  not yet listed in `ledger.schema_versions` run at startup, in one transaction and under a lock. A schema change is a new
+  numbered script; a released one is never edited.
 - **`bigint` cents** in the database, as in the API: no conversion and no rounding.
 - **Available is computed**, never stored, so it cannot disagree with the other two balances.
 - **Explicit SQL (Dapper)** instead of an ORM: locking is the core of the solution and should be visible.
@@ -113,7 +116,7 @@ Tests are in `backend/tests/Ledger.Tests`, the ledger module in `backend/src/Mod
 |---|---|---|
 | BR-01, BR-02, BR-03 | `CreateSuspense`, `CommitSuspense`, `UnwindSuspense` | `OperationTests` |
 | BR-04 | `suspenses` table, `ListSuspenses` | `OperationTests`, `PaginationTests` |
-| BR-05 | `Reference`, `CreateSuspense`, `schema.sql` | `ValidationTests` |
+| BR-05 | `Reference`, `CreateSuspense`, `0001_initial_schema.sql` | `ValidationTests` |
 | BR-06 | Funds check under the lock, `CHECK` constraints | `OperationTests`, `ConcurrencyTests` |
 | BR-07, BR-08 | `CreateSuspense`, `SuspenseClosing`, `UNIQUE (reference)` | `OperationTests` |
 | BR-09 | `LedgerTransaction`: `SELECT ... FOR UPDATE` on `ledger` | `ConcurrencyTests` |
