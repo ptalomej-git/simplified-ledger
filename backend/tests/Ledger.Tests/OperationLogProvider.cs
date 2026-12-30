@@ -3,13 +3,13 @@ using Microsoft.Extensions.Logging;
 
 namespace Ledger.Tests;
 
-/// <summary>Collects the log lines written by the operations of the ledger.</summary>
+/// <summary>Collects the log lines about operations and unexpected errors.</summary>
 internal sealed class OperationLogProvider : ILoggerProvider
 {
     public ConcurrentQueue<string> Lines { get; } = new();
 
     public ILogger CreateLogger(string categoryName) =>
-        new Logger(categoryName.StartsWith("Ledger.Features.") ? Lines : null);
+        new Logger(categoryName.StartsWith("Ledger.Features.") || categoryName.StartsWith("Host.") ? Lines : null);
 
     public void Dispose()
     {

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Ledger.Cqrs;
@@ -29,7 +30,8 @@ internal static class CreateSuspenseEndpoint
                 // There is no command to handle, so this rejection is logged here.
                 var error = new Error(ErrorKind.Invalid, "invalid_body",
                     "Send a JSON object with a text 'reference' and a whole number 'amountMinor' in cents.");
-                logger.LogWarning("{Command} rejected: code={Code}", nameof(CreateSuspenseCommand), error.Code);
+                logger.LogWarning("{Command} rejected: code={Code} traceId={TraceId}",
+                    nameof(CreateSuspenseCommand), error.Code, Activity.Current?.Id);
                 return error.ToHttp();
             }
 

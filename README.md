@@ -19,7 +19,7 @@ docker compose down -v
 docker compose up --build -d
 ```
 
-Operation log: `docker compose logs api`
+Operation log: `docker compose logs api`. To find an error response in it, search for its `traceId`.
 
 ## Test
 
@@ -131,7 +131,7 @@ Tests are in `backend/tests/Ledger.Tests`, the ledger module in `backend/src/Mod
 | BR-10 | Database transactions, `ledger-data` volume | `DurabilityTests`; by hand: `down` and `up` |
 | NFR-01 | PostgreSQL write-ahead log, reply after `COMMIT` | By hand: database process and containers killed during writes, every acknowledged operation present afterwards |
 | NFR-02 | | `LoadTests`: API and database limited to 1 CPU and 512 MB each |
-| NFR-03 | Command handlers, `Error`, exception handler in `Program.cs` | `ValidationTests`, `DurabilityTests`; by hand: database stopped |
+| NFR-03 | Command handlers, `Error`, exception handler in `Program.cs`, `UnexpectedErrorLogger` | `ValidationTests`, `DurabilityTests`; by hand: database stopped |
 | NFR-04 | `LoggingBehavior` | `LoggingTests`; by hand: `docker compose logs api` |
 | FR-01 to FR-05 | `frontend/app/page.tsx` | `e2e/ledger.spec.ts`; narrow screens by hand |
 | Contract (section 7) | `Features`, `Contracts.cs` | `OperationTests`, `ValidationTests` |
