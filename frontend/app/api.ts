@@ -2,7 +2,7 @@ export type Ledger = { bookedMinor: number; reservedMinor: number; availableMino
 export type Status = "Suspense" | "Committed" | "Unwound";
 export type Transaction = { reference: string; amountMinor: number; status: Status };
 
-const PAGE_SIZE = 50;
+const PAGE_SIZE = 20;
 
 async function send(path: string, init?: RequestInit): Promise<Response> {
   let response: Response;

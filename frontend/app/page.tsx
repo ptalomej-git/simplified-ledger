@@ -164,15 +164,6 @@ export default function LedgerPage() {
 
       <div className="list-heading">
         <h2>Transactions</h2>
-        <label>
-          <input
-            type="checkbox"
-            checked={wantedFilter ?? view.openOnly}
-            onChange={(e) => void filter(e.target.checked)}
-            disabled={busy}
-          />
-          Show suspenses only
-        </label>
         <nav aria-label="Pages">
           <button
             type="button"
@@ -192,6 +183,15 @@ export default function LedgerPage() {
             Older →
           </button>
         </nav>
+        <label>
+          <input
+            type="checkbox"
+            checked={wantedFilter ?? view.openOnly}
+            onChange={(e) => void filter(e.target.checked)}
+            disabled={busy}
+          />
+          Show suspenses only
+        </label>
       </div>
       {transactions?.length === 0 && (
         <p className="empty">{view.openOnly ? "No suspenses." : "No transactions yet."}</p>

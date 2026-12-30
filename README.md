@@ -108,7 +108,7 @@ e2e/                      browser tests
 - `open=true`: only open suspenses, the ones that still need a commit or unwind.
 - A `Link: <...>; rel="next"` header is present when there are more transactions. The newest come first.
 
-The page shows 50 transactions at a time with **Newer** and **Older** buttons. There are no page numbers: they would need a
+The page shows 20 transactions at a time with **Newer** and **Older** buttons. There are no page numbers: they would need a
 count of all transactions, and rows would shift between pages whenever a new one arrives.
 
 The filter has its own partial index, `ix_suspenses_open`: on `id`, the sort order of the list, and only for open suspenses.

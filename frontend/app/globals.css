@@ -71,6 +71,8 @@ tbody th { font-weight: 500; overflow-wrap: anywhere; }
 
 @media (max-width: 30rem) {
   th, td { padding: 0.5rem 0.375rem; }
+  .list-heading label { order: 1; }
+  .list-heading nav { order: 2; }
   .actions { width: 6.25rem; height: 6rem; }
   .actions button { display: block; width: 100%; }
 }

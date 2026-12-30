@@ -114,11 +114,11 @@ test("FR-05: an outdated page shows the reason and then the real state", async (
 test("FR-03: the list shows one page at a time", async ({ page, request }) => {
   const oldest = newReference();
   const newest = newReference();
-  for (const reference of [oldest, ...Array.from({ length: 49 }, newReference), newest]) {
+  for (const reference of [oldest, ...Array.from({ length: 19 }, newReference), newest]) {
     expect((await request.post("/api/suspenses", { data: { reference, amountMinor: 1 } })).status()).toBe(201);
   }
   await page.reload();
-  await expect(page.getByRole("row")).toHaveCount(51); // The heading and 50 transactions.
+  await expect(page.getByRole("row")).toHaveCount(21); // The heading and 20 transactions.
   await expect(row(page, newest)).toBeVisible();
   await expect(row(page, oldest)).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Newer" })).toBeDisabled();
