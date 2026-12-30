@@ -127,7 +127,7 @@ Tests are in `backend/tests/Ledger.Tests`, the ledger module in `backend/src/Mod
 | BR-05 | `Reference`, `CreateSuspense`, `0001_initial_schema.sql` | `ValidationTests` |
 | BR-06 | Funds check under the lock, `CHECK` constraints | `OperationTests`, `ConcurrencyTests` |
 | BR-07, BR-08 | `CreateSuspense`, `SuspenseClosing`, `UNIQUE (reference)` | `OperationTests` |
-| BR-09 | `LedgerTransaction`: `SELECT ... FOR UPDATE` on `ledger` | `ConcurrencyTests` |
+| BR-09 | `LedgerTransaction.LockLedgerAsync`: `SELECT ... FOR UPDATE` on `ledger` | `ConcurrencyTests` |
 | BR-10 | Database transactions, `ledger-data` volume | `DurabilityTests`; by hand: `down` and `up` |
 | NFR-01 | PostgreSQL write-ahead log, reply after `COMMIT` | By hand: database process and containers killed during writes, every acknowledged operation present afterwards |
 | NFR-02 | | `LoadTests`: API and database limited to 1 CPU and 512 MB each |

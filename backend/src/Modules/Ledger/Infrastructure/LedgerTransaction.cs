@@ -4,8 +4,8 @@ using Npgsql;
 namespace Ledger.Infrastructure;
 
 /// <summary>
-/// The database transaction of one command. It starts by locking the single ledger row, so commands run strictly
-/// one after another and nothing a handler checks can be changed by a concurrent request.
+/// The database transaction of one command. Every command calls <see cref="LockLedgerAsync"/> first, so commands run
+/// strictly one after another and nothing a handler checks can be changed by a concurrent request.
 /// Without <see cref="CommitAsync"/> everything is rolled back.
 /// </summary>
 internal sealed class LedgerTransaction : IAsyncDisposable
@@ -19,17 +19,12 @@ internal sealed class LedgerTransaction : IAsyncDisposable
         _transaction = transaction;
     }
 
-    public long Available { get; private set; }
-
     public static async Task<LedgerTransaction> BeginAsync(LedgerDatabase database)
     {
         var connection = await database.OpenConnectionAsync();
         try
         {
-            var ledger = new LedgerTransaction(connection, await connection.BeginTransactionAsync());
-            ledger.Available = await ledger.QuerySingleAsync<long>(
-                "SELECT booked - reserved FROM ledger.ledger WHERE id = 1 FOR UPDATE");
-            return ledger;
+            return new LedgerTransaction(connection, await connection.BeginTransactionAsync());
         }
         catch
         {
@@ -37,6 +32,10 @@ internal sealed class LedgerTransaction : IAsyncDisposable
             throw;
         }
     }
+
+    /// <summary>Locks the single ledger row until the transaction ends and returns the available balance.</summary>
+    public Task<long> LockLedgerAsync() =>
+        QuerySingleAsync<long>("SELECT booked - reserved FROM ledger.ledger WHERE id = 1 FOR UPDATE");
 
     public Task<SuspenseResponse?> FindSuspenseAsync(string reference) =>
         _connection.QuerySingleOrDefaultAsync<SuspenseResponse>(

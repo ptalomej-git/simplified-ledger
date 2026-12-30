@@ -18,8 +18,9 @@ internal static class SuspenseClosing
             return new Error(ErrorKind.Invalid, "invalid_reference", Reference.Rule);
         }
 
-        await using var ledger = await LedgerTransaction.BeginAsync(database);
-        var suspense = await ledger.FindSuspenseAsync(reference!);
+        await using var transaction = await LedgerTransaction.BeginAsync(database);
+        await transaction.LockLedgerAsync();
+        var suspense = await transaction.FindSuspenseAsync(reference!);
         if (suspense is null)
         {
             return new Error(ErrorKind.NotFound, "unknown_reference", "No transaction with this reference exists.");
@@ -33,15 +34,15 @@ internal static class SuspenseClosing
                     $"This transaction is already {suspense.Status.ToLowerInvariant()}.");
         }
 
-        await ledger.ExecuteAsync(updateBalances, new { amount = suspense.AmountMinor });
-        var closed = await ledger.QuerySingleAsync<SuspenseResponse>(
+        await transaction.ExecuteAsync(updateBalances, new { amount = suspense.AmountMinor });
+        var closed = await transaction.QuerySingleAsync<SuspenseResponse>(
             $"""
              UPDATE ledger.suspenses SET status = @finalStatus, closed_at = now()
              WHERE reference = @reference
              RETURNING {SuspenseSql.Columns}
              """,
             new { reference, finalStatus });
-        await ledger.CommitAsync();
+        await transaction.CommitAsync();
         return CommandResult.Done(closed);
     }
 }
