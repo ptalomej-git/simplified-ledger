@@ -39,6 +39,14 @@ An optional test measures the API with 1,000,000 recorded transactions. It overw
 docker compose -f docker-compose.tests.yml run --build --rm tests --filter Category=Million --logger "console;verbosity=detailed"
 ```
 
+The page has its own browser tests (Playwright, scenarios FR-01 to FR-05), also with separate containers and database.
+The first run downloads an image with the browsers:
+
+```
+docker compose -f docker-compose.e2e.yml run --build --rm e2e
+docker compose -f docker-compose.e2e.yml down -v
+```
+
 ## Structure
 
 ```
@@ -53,6 +61,7 @@ backend/
     LedgerModule.cs       the only public type
   tests/Ledger.Tests/
 frontend/                 Next.js page
+e2e/                      browser tests
 ```
 
 ## Design decisions
@@ -106,7 +115,6 @@ frontend/                 Next.js page
 - Writes do not run in parallel. This is intended for one ledger; throughput is bounded by the disk's commit speed.
 - The full list is streamed, so it does not exhaust the API's memory, but it is heavy for clients on very large data.
 - There is no authentication, as specified, and the database password is a local default. Do not expose this setup.
-- The web interface was checked by hand; there is no automated browser test.
 
 ## Requirements
 
@@ -125,5 +133,5 @@ Tests are in `backend/tests/Ledger.Tests`, the ledger module in `backend/src/Mod
 | NFR-02 | | `LoadTests`: API and database limited to 1 CPU and 512 MB each |
 | NFR-03 | Command handlers, `Error`, exception handler in `Program.cs` | `ValidationTests`, `DurabilityTests`; by hand: database stopped |
 | NFR-04 | `LoggingBehavior` | `LoggingTests`; by hand: `docker compose logs api` |
-| FR-01 to FR-05 | `frontend/app/page.tsx` | By hand in a browser |
+| FR-01 to FR-05 | `frontend/app/page.tsx` | `e2e/ledger.spec.ts`; narrow screens by hand |
 | Contract (section 7) | `Features`, `Contracts.cs` | `OperationTests`, `ValidationTests` |
