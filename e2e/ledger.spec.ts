@@ -149,3 +149,21 @@ test("FR-03: the list can be limited to open suspenses", async ({ page, request 
   await page.getByLabel("Show suspenses only").uncheck();
   await expect(row(page, closed)).toContainText("Unwound");
 });
+
+test("NFR-03: the form does not take a reference or an amount that is too long", async ({ page }) => {
+  const reference = page.getByLabel("Reference");
+  await reference.fill("R".repeat(64));
+  await reference.press("End");
+  await reference.press("R");
+  await expect(reference).toHaveValue("R".repeat(64));
+  await expect(page.getByRole("alert").filter({ hasText: "at most 64 characters" })).toBeVisible();
+
+  const amount = page.getByLabel("Amount");
+  await amount.fill("9999999999999.99");
+  await amount.fill("99999999999999");
+  await expect(amount).toHaveValue("9999999999999.99");
+  await expect(page.getByRole("alert").filter({ hasText: "too large" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Create suspense" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "exceeds the available balance" })).toBeVisible();
+});

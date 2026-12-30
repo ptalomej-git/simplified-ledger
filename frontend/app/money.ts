@@ -5,6 +5,14 @@ export function formatCents(cents: number): string {
 }
 
 /**
+ * Whether the amount field accepts this text. The limit of 13 digits before the decimals keeps the cents exact in
+ * JavaScript (2^53) and is far below the bigint of the database.
+ */
+export function fitsAmountField(text: string): boolean {
+  return text.length <= "9999999999999.99".length && !/\d{14}/.test(text);
+}
+
+/**
  * Turns text such as "200", "0.50" or "0,50" into cents without floating-point arithmetic.
  * Returns null for anything else, including "1,000": it could mean one euro or a thousand.
  */

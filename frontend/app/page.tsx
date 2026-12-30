@@ -3,7 +3,9 @@
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { closeSuspense, createSuspense, getLedger, getTransactions, type Ledger, type Transaction } from "./api";
 import { statusLabels } from "./labels";
-import { formatCents, parseEuros } from "./money";
+import { fitsAmountField, formatCents, parseEuros } from "./money";
+
+const MAX_REFERENCE_LENGTH = 64;
 
 type Message = { kind: "error" | "success"; text: string };
 /** What the list shows. `cursors` has the last transaction of every page before this one, so it is empty on page 1. */
@@ -57,6 +59,17 @@ export default function LedgerPage() {
         await load(view).catch(() => undefined);
       }
     });
+
+  // Too long input is refused as a whole. The maxLength attribute would silently cut pasted text into another value.
+  const changeReference = (text: string) => {
+    if (text.length <= MAX_REFERENCE_LENGTH) setReference(text);
+    else setMessage({ kind: "error", text: `A reference has at most ${MAX_REFERENCE_LENGTH} characters.` });
+  };
+
+  const changeAmount = (text: string) => {
+    if (fitsAmountField(text)) setAmount(text);
+    else setMessage({ kind: "error", text: "The amount is too large: at most 9999999999999.99 euros." });
+  };
 
   const create = (event: FormEvent) => {
     event.preventDefault();
@@ -136,14 +149,14 @@ export default function LedgerPage() {
       <form onSubmit={create} noValidate>
         <div>
           <label htmlFor="reference">Reference</label>
-          <input id="reference" value={reference} onChange={(e) => setReference(e.target.value)} autoComplete="off" />
+          <input id="reference" value={reference} onChange={(e) => changeReference(e.target.value)} autoComplete="off" />
         </div>
         <div>
           <label htmlFor="amount">Amount</label>
           <input
             id="amount"
             value={amount}
-            onChange={(e) => setAmount(e.target.value)}
+            onChange={(e) => changeAmount(e.target.value)}
             inputMode="decimal"
             placeholder="0.00 €"
             autoComplete="off"

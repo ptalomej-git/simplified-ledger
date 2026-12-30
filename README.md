@@ -120,6 +120,7 @@ Measured with 100 open suspenses older than 1,000,000 closed ones: 0.1 ms and 16
   `.` and `..` alone are refused, because URL normalization would make them unreachable.
 - An `amountMinor` above the available balance is 409; one that does not fit a 64-bit integer is 400.
 - In the web form both `0.50` and `0,50` are accepted. `1,000` is refused as ambiguous.
+  The form takes at most 64 characters for a reference and 9999999999999.99 euros, so that cents stay exact in JavaScript.
 
 ## Known limitations
 
